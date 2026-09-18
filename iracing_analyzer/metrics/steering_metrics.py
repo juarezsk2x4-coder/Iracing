@@ -50,13 +50,13 @@ def over_correction_count(lap: LapData, corners: list[Corner]) -> int:
     for c in corners:
         last_sample = min(c.exit_sample + 1, len(steering))
         for i in range(c.entry_sample + 2, last_sample):
-            if steering[i] is None or steering[i - 2] is None:
+            if steering[i] is None or steering[i - 1] is None or steering[i - 2] is None:
                 continue
             d = float(steering[i]) - float(steering[i - 2])
             if abs(d) > 0.03:
                 # check if direction changed in this 3-sample window
-                d1 = float(steering[i - 1] or 0) - float(steering[i - 2] or 0)
-                d2 = float(steering[i] or 0) - float(steering[i - 1] or 0)
+                d1 = float(steering[i - 1]) - float(steering[i - 2])
+                d2 = float(steering[i]) - float(steering[i - 1])
                 if d1 * d2 < 0:
                     total += 1
     return total

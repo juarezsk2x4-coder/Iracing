@@ -9,7 +9,7 @@ import argparse
 import json
 import pathlib
 
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 
 def build(data_path: pathlib.Path, output: pathlib.Path) -> None:
@@ -17,7 +17,7 @@ def build(data_path: pathlib.Path, output: pathlib.Path) -> None:
 
     env = Environment(
         loader=FileSystemLoader(str(pathlib.Path(__file__).parent / "webapp" / "templates")),
-        autoescape=False,
+        autoescape=select_autoescape(["html"]),
     )
     template = env.get_template("index.html")
     html = template.render(data=data)

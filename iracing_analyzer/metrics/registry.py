@@ -63,7 +63,9 @@ def compute_metrics(session: ParsedSession) -> MetricsResult:
             pairs = match_corners_across_laps(ref_corners, corners)
             id_map = {oc.apex_sample: rc.corner_id for rc, oc in pairs}
             for c in corners:
-                c.corner_id = id_map.get(c.apex_sample, c.corner_id)
+                # unmatched corners get a sentinel id so they never collide
+                # with a different physical corner's reference-derived id
+                c.corner_id = id_map.get(c.apex_sample, -1)
 
         zones = extract_brake_zones(lap, corners)
         all_brake_zones_by_lap.append(zones)

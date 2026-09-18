@@ -96,14 +96,13 @@ def detect_corners(
                 continue
 
         # deduplicate overlapping corners (keep deepest)
-        overlap = False
-        for (s, e) in used_ranges:
+        overlap_idx = -1
+        for k, (s, e) in enumerate(used_ranges):
             if not (exit_s < s or entry > e):
-                overlap = True
+                overlap_idx = k
                 break
-        if overlap:
+        if overlap_idx >= 0 and smoothed[apex] >= corners[overlap_idx].min_speed_mps:
             continue
-        used_ranges.append((entry, exit_s))
 
         def _ld(idx: int) -> float | None:
             if lap_dist and idx < len(lap_dist) and lap_dist[idx] is not None:
@@ -111,20 +110,24 @@ def detect_corners(
             return None
 
         ctype = _classify_corner_type(smoothed, entry, apex, exit_s)
-        corners.append(
-            Corner(
-                corner_id=0,
-                entry_sample=entry,
-                apex_sample=apex,
-                exit_sample=exit_s,
-                lap_dist_entry=_ld(entry),
-                lap_dist_apex=_ld(apex),
-                lap_dist_exit=_ld(exit_s),
-                min_speed_mps=float(smoothed[apex]),
-                entry_speed_mps=float(smoothed[entry]),
-                corner_type=ctype,
-            )
+        new_corner = Corner(
+            corner_id=0,
+            entry_sample=entry,
+            apex_sample=apex,
+            exit_sample=exit_s,
+            lap_dist_entry=_ld(entry),
+            lap_dist_apex=_ld(apex),
+            lap_dist_exit=_ld(exit_s),
+            min_speed_mps=float(smoothed[apex]),
+            entry_speed_mps=float(smoothed[entry]),
+            corner_type=ctype,
         )
+        if overlap_idx >= 0:
+            used_ranges[overlap_idx] = (entry, exit_s)
+            corners[overlap_idx] = new_corner
+        else:
+            used_ranges.append((entry, exit_s))
+            corners.append(new_corner)
 
     corners.sort(key=lambda c: c.entry_sample)
     for idx, c in enumerate(corners):

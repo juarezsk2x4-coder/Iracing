@@ -112,6 +112,8 @@ def peak_pressure_cv(zones_by_lap: list[list[BrakeZone]]) -> dict[int, float]:
     by_corner: dict[int, list[float]] = {}
     for laps_zones in zones_by_lap:
         for z in laps_zones:
+            if z.corner_id < 0:
+                continue  # unmatched corner, not comparable across laps
             by_corner.setdefault(z.corner_id, []).append(z.peak_pressure)
     out: dict[int, float] = {}
     for cid, vals in by_corner.items():

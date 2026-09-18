@@ -13,3 +13,5 @@ venv/
 .vscode/
 build/
 dist/
+report.json
+report.md
