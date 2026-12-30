@@ -94,9 +94,7 @@ def rank_weaknesses(result: MetricsResult) -> list[Weakness]:
     if not result.lap_metrics or result.reference_lap is None:
         return []
 
-    ref_corner_count = max(
-        (len(m.corners) for m in result.lap_metrics), default=0
-    ) or 1
+    ref_corner_count = len(result.reference_corners) or 1
 
     weaknesses: list[Weakness] = []
     agg = result.aggregate
@@ -169,7 +167,7 @@ def rank_weaknesses(result: MetricsResult) -> list[Weakness]:
                 metric_value=mean_cv,
                 metric_unit="coefficient of variation",
                 lap_time_cost_s=cost,
-                cost_math=math + f" (worst: T{cid} CV={cv:.3f})",
+                cost_math=math + f" (worst: {result.corner_label(cid)} CV={cv:.3f})",
                 channels_used=["Brake"],
                 inference_flag=None,
                 corner_ids=[cid],

@@ -19,7 +19,7 @@ class BrakeZone:
     peak_sample: int
     release_sample: int
     peak_pressure: float
-    application_rate_pct_per_100ms: float
+    application_rate_pct_per_100ms: float | None  # None if the start of the press was not seen
     trail_brake_duration_s: float | None
     trail_brake_inferred: bool  # True if SteeringWheelAngle missing
 
@@ -32,46 +32,32 @@ def extract_brake_zones(lap: LapData, corners: list[Corner]) -> list[BrakeZone]:
     rate = lap.sample_rate_hz
     steering = lap.data.get("SteeringWheelAngle")
     zones: list[BrakeZone] = []
-    lookback = int(rate * 3.0)  # 3-second look-back
+    lookback = int(rate * 3.0)  # 3-second look-back for the peak
+    pressure = [float(v) if v is not None else 0.0 for v in brake]
 
-    for c in corners:
-        scan_start = max(0, c.entry_sample - lookback)
-        scan_end = c.apex_sample
-        if scan_end <= scan_start:
+    for idx, c in enumerate(corners):
+        # stay between the neighbouring corners, whose braking is not this corner's
+        floor = corners[idx - 1].apex_sample + 1 if idx > 0 else 0
+        ceiling = min(len(pressure), c.apex_sample + int(rate * 0.5))
+        if idx + 1 < len(corners):
+            ceiling = min(ceiling, max(corners[idx + 1].entry_sample, c.apex_sample + 1))
+        scan_start = max(floor, c.entry_sample - lookback)
+        if ceiling <= scan_start:
             continue
-        window = brake[scan_start:scan_end]
-        # onset: first index where Brake > threshold
-        onset_rel = next(
-            (i for i, v in enumerate(window) if v is not None and float(v) > BRAKE_THRESHOLD),
-            None,
-        )
-        if onset_rel is None:
+        peak = max(range(scan_start, ceiling), key=lambda i: pressure[i])
+        peak_val = pressure[peak]
+        if peak_val <= BRAKE_THRESHOLD:
             continue
-        onset = scan_start + onset_rel
-        # peak within [onset, apex + some)
-        peak_end = min(len(brake), c.apex_sample + int(rate * 0.5))
-        peak_window = brake[onset:peak_end]
-        if not peak_window:
-            continue
-        peak_val = max(float(v) for v in peak_window if v is not None)
-        peak = onset + next(
-            i for i, v in enumerate(peak_window) if v is not None and float(v) >= peak_val
-        )
-        # release: last index where Brake > threshold within zone
-        rel_window = brake[onset:peak_end]
-        rel_rel = max(
-            (i for i, v in enumerate(rel_window) if v is not None and float(v) > BRAKE_THRESHOLD),
-            default=0,
-        )
-        release = onset + rel_rel
 
-        # application rate: peak rise from onset to peak
-        rise_time_s = (peak - onset) / rate
-        if rise_time_s <= 0:
-            rate_pct = 0.0
-        else:
-            rise = (peak_val - float(brake[onset] or 0.0)) * 100.0
-            rate_pct = rise / (rise_time_s * 10.0)  # % per 100ms
+        # the zone is the unbroken press around the peak
+        onset = peak
+        while onset > floor and pressure[onset - 1] > BRAKE_THRESHOLD:
+            onset -= 1
+        release = peak
+        while release + 1 < ceiling and pressure[release + 1] > BRAKE_THRESHOLD:
+            release += 1
+
+        rate_pct = _application_rate(pressure, floor, peak, rate)
 
         # trail-braking overlap
         trail_dur: float | None = None
@@ -107,6 +93,20 @@ def extract_brake_zones(lap: LapData, corners: list[Corner]) -> list[BrakeZone]:
     return zones
 
 
+def _application_rate(pressure: list[float], floor: int, peak: int, rate: float) -> float | None:
+    """Speed of the press from 10% to 90% of its peak, in % per 100 ms.
+
+    Timing to the exact peak would score a fast stab followed by a slow squeeze as slow.
+    None if the press began before `floor`, so its start was not seen.
+    """
+    low, high = 0.1 * pressure[peak], 0.9 * pressure[peak]
+    start = next((i for i in range(peak - 1, floor - 1, -1) if pressure[i] <= low), None)
+    if start is None:
+        return None
+    end = next(i for i in range(start + 1, peak + 1) if pressure[i] >= high)
+    return (pressure[end] - pressure[start]) * 100.0 / ((end - start) / rate * 10.0)
+
+
 def peak_pressure_cv(zones_by_lap: list[list[BrakeZone]]) -> dict[int, float]:
     """Compute coefficient of variation of peak pressure per corner across laps."""
     by_corner: dict[int, list[float]] = {}
@@ -127,9 +127,8 @@ def peak_pressure_cv(zones_by_lap: list[list[BrakeZone]]) -> dict[int, float]:
 
 
 def mean_application_rate(zones: list[BrakeZone]) -> float:
-    if not zones:
-        return 0.0
-    return mean(z.application_rate_pct_per_100ms for z in zones)
+    rates = [z.application_rate_pct_per_100ms for z in zones if z.application_rate_pct_per_100ms is not None]
+    return mean(rates) if rates else 0.0
 
 
 def mean_trail_brake_pct(zones: list[BrakeZone], lap_duration_s: float) -> float | None:

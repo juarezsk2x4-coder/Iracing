@@ -7,6 +7,10 @@ from ..ranking import Weakness
 from ..root_cause import HardwareInfo
 
 
+# Said plainly on the dashboard, so nobody mistakes it for an official figure
+UNVERIFIED = "General guidance, not checked against iRacing documentation"
+
+
 @dataclass
 class SettingRecommendation:
     setting_name: str
@@ -24,108 +28,79 @@ def generate_settings(
     recs: list[SettingRecommendation] = []
     keys = {w.key for w in weaknesses}
 
+    dd = hardware.is_direct_drive
+
     # FFB strength — auto-set via in-car Black Box rather than guessing
     recs.append(SettingRecommendation(
         setting_name="Force Feedback Strength",
         ui_path="Black Box (F9 in-car) > Force Feedback > 'Auto' button",
         recommended_value="Use 'Auto' once per car after 1-2 hot laps; verify the bar is not flashing red",
         rationale=(
-            f"With a {hardware.wheel_torque_nm:.0f} Nm DD wheel, hand-tuning FFB strength risks "
-            "clipping on high-grip cars. iRacing's Auto sets max torque without clipping, "
-            "which is the correct ceiling for a DD wheel."
+            f"Hand-tuning strength on a {hardware.wheel_torque_nm:.0f} Nm wheel risks clipping on "
+            "high-grip cars. Auto sets it from the forces the car actually produced."
         ),
-        source="iRacing Member Forums — David Tucker FFB documentation",
+        source=UNVERIFIED,
     ))
 
-    # Damping — settings-side fix for steering jitter on DD
-    if "steering_jitter" in keys:
+    # Brake force factor — load-cell / hydraulic pedals measure force, so no curve is needed
+    if hardware.is_high_quality_pedals:
         recs.append(SettingRecommendation(
-            setting_name="Force Feedback Damping",
-            ui_path="Options > Drive > Force Feedback > Damping",
-            recommended_value="5-10% on DD wheels (start at 5; increase by 1 until jitter quiets)",
+            setting_name="Brake Force Factor",
+            ui_path="Options > Drive > Pedals > Brake Force Factor",
+            recommended_value="0 (linear); then calibrate so 100% brake = a comfortable hard press",
             rationale=(
-                "Damping suppresses high-frequency oscillations the DD motor amplifies. "
-                "With Simagic Alpha class hardware, do NOT exceed 10% or the wheel will feel laggy."
+                f"{hardware.pedals_model} measures force. At 0, each extra kg adds the same braking; "
+                "higher values bend the response and are meant for pedals that measure travel."
             ),
-            source="iRacing Member Guide; Boosted Media FFB Setup Guide",
-        ))
-    else:
-        recs.append(SettingRecommendation(
-            setting_name="Force Feedback Damping",
-            ui_path="Options > Drive > Force Feedback > Damping",
-            recommended_value="0-5%",
-            rationale="No jitter symptoms in telemetry; keep damping minimal to preserve detail.",
-            source="iRacing default guidance",
+            source="Driver61, How to Set Up Your Pedals for iRacing",
         ))
 
-    # Min Force — usually 0 on DD
+    # Damping
+    recs.append(SettingRecommendation(
+        setting_name="Force Feedback Damping",
+        ui_path="Options > Drive > Force Feedback > Damping",
+        recommended_value=(
+            "Start at 0%; add 1% at a time only if the wheel shakes in your hands"
+            if "steering_jitter" in keys else "0%"
+        ),
+        rationale=(
+            "Damping calms a wheel that oscillates by itself, but it also dulls feel. "
+            "It cannot fix corrections made by the driver."
+        ),
+        source="iRacing FFB setup guides, which commonly use 0% as the direct-drive baseline" if dd else UNVERIFIED,
+    ))
+
+    # Min Force
     recs.append(SettingRecommendation(
         setting_name="Min Force",
         ui_path="Options > Drive > Force Feedback > Min Force",
-        recommended_value="0%",
-        rationale="DD wheels have no deadzone; Min Force only helps belt/gear wheels.",
-        source="iRacing Member Forums",
+        recommended_value="0%" if dd else "Raise in small steps until light forces are felt around center",
+        rationale=(
+            "Direct-drive wheels reproduce small forces without help." if dd
+            else "Belt and gear wheels lose small forces to friction; Min Force lifts them above it."
+        ),
+        source="iRacing FFB setup guides",
     ))
 
-    # Smoothing — never on DD wheels
+    # Smoothing
     recs.append(SettingRecommendation(
         setting_name="Smoothing",
         ui_path="Options > Drive > Force Feedback > Smoothing",
         recommended_value="0",
-        rationale="Smoothing destroys the road texture that DD hardware exists to deliver.",
-        source="Boosted Media FFB Setup Guide",
+        rationale="Smoothing removes road detail along with the noise.",
+        source="iRacing FFB setup guides",
     ))
 
-    # Brake force factor — load-cell / hydraulic = linear
-    if hardware.is_high_quality_pedals:
-        recs.append(SettingRecommendation(
-            setting_name="Brake Force Factor",
-            ui_path="Options > Drive > Pedals > Brake Force Factor (or Brake Calibration)",
-            recommended_value="1.0 (linear); set max-pressure point so 100% brake = comfortable peak press",
-            rationale=(
-                f"{hardware.pedals_model} reports real pressure. Anything other than linear hides "
-                "what the pedal is actually doing."
-            ),
-            source="iRacing Custom Brake App documentation",
-        ))
-
-    # LUT — only if brake CV is high
-    if "brake_cv" in keys:
-        recs.append(SettingRecommendation(
-            setting_name="Brake Linearity Lookup Table (LUT)",
-            ui_path="Documents/iRacing/braketable.txt (custom .lut) or Options > Drive > Pedals",
-            recommended_value="Generate a per-driver brake LUT using the iRacing Custom Brake App",
-            rationale=(
-                "When brake-pressure consistency is the problem on hydraulic pedals, a LUT mapping "
-                "raw pressure → game-brake response gives the driver a more linear feel and lets "
-                "them hit the same peak repeatedly."
-            ),
-            source="iRacing Custom Brake App documentation",
-        ))
-
-    # Wheel rotation lock for the car
+    # Wheel rotation
     recs.append(SettingRecommendation(
-        setting_name="Steering Wheel Range (per car)",
-        ui_path="Options > Drive > Steering Wheel: 'Auto' + verify with car's actual lock",
-        recommended_value="Auto — let iRacing match game lock to the car (~480° for Porsche GT3 R)",
+        setting_name="Wheelbase Rotation",
+        ui_path="Wheelbase software (rotation), then Options > Controls > calibrate wheel in iRacing",
+        recommended_value="900° or more in the wheelbase software, then calibrate in iRacing",
         rationale=(
-            "Locking the wheel to the car's actual steering range means 1:1 visual feedback. "
-            "Mid-corner speed deficits often trace to mismatched wheel ratio."
+            "iRacing then applies each car's own steering range within that. "
+            "Check that the on-screen wheel turns exactly as far as yours."
         ),
-        source="iRacing Member Guide",
+        source="Community reports, not an official iRacing page",
     ))
-
-    # Look-ahead — for mid-corner speed weakness
-    if "mid_corner_speed" in keys:
-        recs.append(SettingRecommendation(
-            setting_name="Look Ahead / Head Movement",
-            ui_path="Options > Graphics > Driving View > Look Ahead",
-            recommended_value="1.5-2.0 seconds (start at 1.5)",
-            rationale=(
-                "Carrying mid-corner speed requires eyes on the exit, not the apex. Increased look-ahead "
-                "forces the camera to anticipate, which trains the driver's eyes."
-            ),
-            source="Coach Dave Academy — Vision and Look-Ahead Training",
-        ))
 
     return recs

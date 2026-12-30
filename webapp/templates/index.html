@@ -420,7 +420,8 @@ footer {
 {% set meta = d.meta %}
 {% set ref_lap = d.laps | selectattr('is_reference') | list | first %}
 {% set ref_time = meta.ref_lap_time_s %}
-{% set hw_ok = d.hardware_verdict != 'upgrade_recommended' %}
+{% set hw_ok = d.hardware_verdict == 'not_bottleneck' %}
+{% set hw_upgrade = d.hardware_verdict == 'upgrade_recommended' %}
 
 <!-- NAV -->
 <nav>
@@ -505,7 +506,7 @@ footer {
     </div>
     <div class="stat">
       <div class="stat-label">Hardware</div>
-      <div class="stat-val" style="color:var({{ '--green' if hw_ok else '--orange' }}); font-size:14px; padding-top:4px">{{ 'Not a bottleneck' if hw_ok else 'Upgrade suggested' }}</div>
+      <div class="stat-val" style="color:var({{ '--green' if hw_ok else '--orange' }}); font-size:14px; padding-top:4px">{{ 'Not a bottleneck' if hw_ok else ('Upgrade suggested' if hw_upgrade else 'Limits you') }}</div>
     </div>
   </div>
 
@@ -642,7 +643,7 @@ footer {
       {% set cv_pct = (c.brake_cv * 100) | int %}
       {% set cv_color = 'var(--green)' if c.brake_cv < 0.1 else ('var(--orange)' if c.brake_cv < 0.2 else 'var(--red)') %}
       <div class="corner-card">
-        <div class="corner-id">Turn {{ c.corner_id }}</div>
+        <div class="corner-id">Corner {{ c.corner_id }}{% if c.lap_dist_m is not none and c.lap_dist_m is defined %} · {{ c.lap_dist_m | round | int }} m{% endif %}</div>
         <div class="corner-metric">
           <span class="corner-metric-label">Brake CV</span>
           <span class="corner-metric-val" style="color:{{ cv_color }}">{{ "%.3f" | format(c.brake_cv) }}</span>
@@ -691,13 +692,18 @@ footer {
     <div class="hw-icon">✅</div>
     <div>
       <div class="hw-title">Hardware verdict: not the bottleneck</div>
-      <div class="hw-body">{{ meta.wheel }} ({{ meta.wheel_torque_nm | int }} Nm DD) + {{ meta.pedals }} ({{ meta.pedals_type }}) is class-leading hardware. Every weakness in this session is technique- or settings-limited. Counter-argument: a higher-torque wheel could deliver more detail at the limit, but telemetry shows no evidence of hardware masking driver intent.</div>
+      <div class="hw-body">{{ meta.wheel }} ({{ meta.wheel_torque_nm | int }} Nm) + {{ meta.pedals }} ({{ meta.pedals_type }}). Every weakness in this session is technique- or settings-limited. Counter-argument: a higher-torque wheel could deliver more detail at the limit, but telemetry shows no evidence of hardware masking driver intent.</div>
     </div>
     {% else %}
     <div class="hw-icon">⚠️</div>
     <div>
+      {% if hw_upgrade %}
       <div class="hw-title">Hardware verdict: an upgrade may help</div>
       <div class="hw-body">At least one weakness in this session is classed as hardware-limited. The Markdown report names the suggested product and the argument against buying it.</div>
+      {% else %}
+      <div class="hw-title">Hardware verdict: it limits you, but nothing fits your budget and brand</div>
+      <div class="hw-body">At least one weakness in this session is classed as hardware-limited. Use the settings and drills below to reduce its effect.</div>
+      {% endif %}
     </div>
     {% endif %}
   </div>
@@ -905,7 +911,7 @@ const CHART_BG = '#12141a';
   new Chart(document.getElementById('brakeCV'), {
     type: 'bar',
     data: {
-      labels: corners.map(c => 'T' + c.corner_id),
+      labels: corners.map(c => c.lap_dist_m == null ? 'C' + c.corner_id : Math.round(c.lap_dist_m) + ' m'),
       datasets: [{
         label: 'CV',
         data: cvs,
@@ -977,13 +983,29 @@ const CHART_BG = '#12141a';
   const ctx = document.getElementById('telemChart').getContext('2d');
   let telemChart = null;
 
+  // Laps are sampled by time, so the same index is a different place on each lap.
+  // Put every lap on one distance grid so the tooltip compares the same spot.
+  const GRID_POINTS = 600;
+  const trackEnd = Math.max(0, ...lapNumbers.flatMap(ln => TELEMETRY[ln].LapDist || []));
+  function onDistanceGrid(dist, values) {
+    const out = [];
+    let i = 0;
+    for (let g = 0; g < GRID_POINTS; g++) {
+      const x = trackEnd * g / (GRID_POINTS - 1);
+      while (i < dist.length - 2 && dist[i + 1] < x) i++;
+      const span = dist[i + 1] - dist[i];
+      const f = span > 0 ? Math.min(1, Math.max(0, (x - dist[i]) / span)) : 0;
+      out.push({ x, y: values[i] + (values[i + 1] - values[i]) * f });
+    }
+    return out;
+  }
+
   function buildDatasets() {
     const ds = [];
     const lapArr = [...activeLaps].sort((a, b) => +a - +b);
     lapArr.forEach(ln => {
       const lapData = TELEMETRY[ln];
       if (!lapData) return;
-      const distArr = lapData.LapDist || Array.from({length: (lapData.Speed || []).length}, (_, i) => i);
       const isRef = ln === refLap;
       activeChannels.forEach(ch => {
         const raw = lapData[ch];
@@ -992,7 +1014,7 @@ const CHART_BG = '#12141a';
         const scaled = raw.map(v => v !== null ? cfg.scale(v) : null);
         ds.push({
           label: (isRef ? '★ L' : 'L') + ln + ' ' + cfg.label,
-          data: distArr.map((x, i) => ({ x, y: scaled[i] })),
+          data: lapData.LapDist && raw.length > 1 ? onDistanceGrid(lapData.LapDist, scaled) : scaled.map((y, x) => ({ x, y })),
           borderColor: isRef ? cfg.color : cfg.color + '66',
           borderWidth: isRef ? 2 : 1.2,
           pointRadius: 0,
@@ -1089,6 +1111,7 @@ if (window.innerWidth < 700) {
 // ── MY CONFIG TAB ───────────────────────────────────────────────────────────
 (function() {
   const WEAKNESSES = DATA.weaknesses.map(w => w.key);
+  const FORCE_PEDALS = ['load_cell', 'hydraulic'].includes(DATA.meta.pedals_type);
 
   // Setting definitions: what can be slid, what it affects, and how the value maps
   const DEFS = [
@@ -1110,17 +1133,13 @@ if (window.innerWidth < 700) {
       name: 'FFB Damping',
       path: 'Options > Drive > Force Feedback > Damping',
       unit: '%', min: 0, max: 20, step: 1,
-      recommended: '5–10%',
-      recommended_num: 7,
+      recommended: '0%, more only if it shakes',
+      recommended_num: 0,
       affects: ['steering_jitter'],
-      help: 'Suppresses high-frequency oscillations from the DD motor. Start at 5%, add 1% at a time.',
-      impact: v => {
-        const jitter = DATA.weaknesses.find(w => w.key === 'steering_jitter');
-        if (!jitter) return { msg: 'No steering jitter detected — keep low.', cls: 'neutral' };
-        if (v >= 5 && v <= 10) return { msg: `Good range. Predicted jitter reduction: ~${(jitter.lap_time_cost_s * 0.4).toFixed(3)}s/lap improvement.`, cls: 'positive' };
-        if (v > 10) return { msg: 'Above 10% — wheel may feel sluggish. Test carefully.', cls: 'negative' };
-        return { msg: 'Below 5% — jitter may persist. Try increasing by 1% per session.', cls: 'neutral' };
-      },
+      help: 'Calms a wheel that shakes by itself. Start at 0% and add 1% at a time. It cannot fix corrections you make yourself.',
+      impact: v => v === 0 ? { msg: 'Usual starting point for direct-drive wheels.', cls: 'positive' }
+                 : v <= 10 ? { msg: 'Reasonable if the wheel shakes in your hands. Costs some feel.', cls: 'neutral' }
+                 : { msg: 'Above 10%, the wheel may feel sluggish. Test carefully.', cls: 'negative' },
     },
     {
       key: 'ffb_smoothing',
@@ -1151,48 +1170,29 @@ if (window.innerWidth < 700) {
       key: 'brake_force_factor',
       name: 'Brake Force Factor',
       path: 'Options > Drive > Pedals > Brake Force Factor',
-      unit: '', min: 0.5, max: 3.0, step: 0.1,
-      recommended: '1.0 (linear)',
-      recommended_num: 1.0,
+      unit: '', min: 0, max: 3.0, step: 0.1,
+      recommended: FORCE_PEDALS ? '0 (linear)' : '1.6–2.0',
+      recommended_num: FORCE_PEDALS ? 0 : 1.8,
       affects: ['brake_cv', 'brake_rate'],
-      help: 'Hydraulic pedals report real pressure — keep linear at 1.0. Changing this hides what the pedal is actually doing.',
+      help: 'Load-cell and hydraulic pedals measure force, so use 0 (linear). Pedals that measure travel usually need 1.6–2.0.',
       impact: v => {
-        const cv = DATA.weaknesses.find(w => w.key === 'brake_cv');
-        if (Math.abs(v - 1.0) < 0.05) return { msg: 'Linear — best for hydraulic pedals. Brake CV improvement is technique-only.', cls: 'positive' };
-        if (v < 1.0) return { msg: 'Below 1.0 — initial brake response is softened. May reduce brake rate further.', cls: 'negative' };
-        return { msg: `At ${v.toFixed(1)} — curve is aggressive. Could help initial bite but masks true pedal input.`, cls: 'neutral' };
+        if (!FORCE_PEDALS) return v >= 1.6 && v <= 2.0 ? { msg: 'Usual range for pedals that measure travel.', cls: 'positive' }
+                                                        : { msg: 'Outside the usual 1.6–2.0 for pedals that measure travel.', cls: 'neutral' };
+        return v < 0.05 ? { msg: 'Linear: each extra kg on the pedal adds the same braking.', cls: 'positive' }
+                        : { msg: `At ${v.toFixed(1)} the response is curved: you press harder for the same braking. Meant for travel-based pedals.`, cls: 'negative' };
       },
     },
     {
-      key: 'steering_lock',
-      name: 'Steering Lock (car)',
-      path: 'Options > Drive > Steering Wheel > Auto or manual degrees',
+      key: 'wheel_rotation',
+      name: 'Wheelbase Rotation',
+      path: 'Wheelbase software, then calibrate in iRacing',
       unit: '°', min: 180, max: 1080, step: 30,
-      recommended: 'Auto (~480° for Porsche)',
-      recommended_num: 480,
+      recommended: '900° or more',
+      recommended_num: 900,
       affects: ['steering_jitter', 'mid_corner_speed'],
-      help: 'Must match the car\'s physical lock. Wrong ratio causes over/under-correction. Use Auto.',
-      impact: v => {
-        if (v >= 450 && v <= 540) return { msg: 'Within Porsche GT3 range. Good.', cls: 'positive' };
-        if (v < 300) return { msg: 'Too low — steering is oversensitive. Corrections become large inputs.', cls: 'negative' };
-        return { msg: 'Above 540° for a GT3 — steering feels numb, responses delayed.', cls: 'negative' };
-      },
-    },
-    {
-      key: 'look_ahead',
-      name: 'Look Ahead',
-      path: 'Options > Graphics > Driving View > Look Ahead',
-      unit: 's', min: 0, max: 3.0, step: 0.25,
-      recommended: '1.5–2.0s',
-      recommended_num: 1.75,
-      affects: ['mid_corner_speed', 'throttle_blips'],
-      help: 'Camera anticipates ahead of the car. Higher = earlier visual cues for corner exit. Helps mid-corner speed.',
-      impact: v => {
-        const cs = DATA.weaknesses.find(w => w.key === 'mid_corner_speed');
-        if (v >= 1.5 && v <= 2.0) return { msg: 'Optimal range. Eyes on exit early — helps mid-corner speed and reduces throttle hesitation.', cls: 'positive' };
-        if (v < 1.0) return { msg: 'Low — driving reactive to apex, not exit. Contributes to throttle hesitation.', cls: 'negative' };
-        return { msg: 'Above 2.0s — can feel disconnected. Test in small increments.', cls: 'neutral' };
-      },
+      help: 'Set this in your wheelbase software, then calibrate in iRacing. iRacing applies each car\'s own steering range within it.',
+      impact: v => v >= 900 ? { msg: 'Good: leaves room for iRacing to apply each car\'s own range.', cls: 'positive' }
+                            : { msg: 'Below 900°, some cars may not get their full steering range. Check that the on-screen wheel matches yours.', cls: 'neutral' },
     },
     {
       key: 'brake_calibration',
@@ -1237,15 +1237,15 @@ if (window.innerWidth < 700) {
   ergoEl.value = state.ergoNotes || '';
 
   const ERGO_KEYWORDS = [
-    { words: ['far from pedal', 'reach', 'distance', 'stretching'], flag: '⚠ Seat distance affects brake reach → raises brake CV and throttle blips' },
-    { words: ['angle', 'tilt', 'heel'], flag: '⚠ Pedal angle changes pressure feel → check brake calibration max point' },
-    { words: ['height', 'too high', 'too low'], flag: '⚠ Seat height affects heel placement → modifies lever arm and pedal feel' },
-    { words: ['wrist', 'arm', 'reach wheel', 'close'], flag: '⚠ Steering reach affects smoothness → may increase jitter' },
+    { match: /\b(far|distance|reach\w*|stretch\w*)\b/, flag: '⚠ Seat distance affects brake reach → raises brake CV and throttle blips' },
+    { match: /\b(angles?|tilt\w*|heels?)\b/, flag: '⚠ Pedal angle changes pressure feel → check brake calibration max point' },
+    { match: /\b(height|too (high|low))\b/, flag: '⚠ Seat height affects heel placement → modifies lever arm and pedal feel' },
+    { match: /\b(wrists?|arms?|elbows?|too close)\b/, flag: '⚠ Steering reach affects smoothness → may increase jitter' },
   ];
 
   function updateErgoFlags() {
     const text = ergoEl.value.toLowerCase();
-    const flags = ERGO_KEYWORDS.filter(k => k.words.some(w => text.includes(w)));
+    const flags = ERGO_KEYWORDS.filter(k => k.match.test(text));
     const container = document.getElementById('ergoFlags');
     container.innerHTML = flags.map(f => `<span class="ergo-flag">${f.flag}</span>`).join('');
   }
@@ -1284,7 +1284,7 @@ if (window.innerWidth < 700) {
           <span class="cfg-path">${def.path}</span>
         </div>
         <div class="cfg-badges">
-          ${affected.map(a => `<span class="cfg-badge">${a.replace('_', ' ')}</span>`).join('')}
+          ${affected.map(a => `<span class="cfg-badge">${a.replaceAll('_', ' ')}</span>`).join('')}
         </div>
       </div>
 

@@ -1,6 +1,7 @@
 """Assemble the final Markdown analysis report."""
 from __future__ import annotations
 
+import pathlib
 from dataclasses import dataclass
 
 from .hardware_db import HardwareRecommendation
@@ -46,6 +47,10 @@ def render_report(
     return "\n\n".join(parts)
 
 
+def _wheel_spec(hardware: HardwareInfo) -> str:
+    return f"{hardware.wheel_torque_nm:.1f} Nm" + (" DD" if hardware.is_direct_drive else "")
+
+
 def _header(metrics: MetricsResult, driver: DriverContext, hardware: HardwareInfo) -> str:
     laps = len(metrics.laps)
     ref = metrics.reference_lap
@@ -56,11 +61,11 @@ def _header(metrics: MetricsResult, driver: DriverContext, hardware: HardwareInf
         f"({driver.irating or 'n/a'} iR, target: {driver.target or 'n/a'})\n"
         f"- **Car**: {driver.car or 'n/a'}\n"
         f"- **Track**: {driver.track or 'n/a'}\n"
-        f"- **Hardware**: {hardware.wheel_model} ({hardware.wheel_torque_nm:.1f} Nm DD) + "
+        f"- **Hardware**: {hardware.wheel_model} ({_wheel_spec(hardware)}) + "
         f"{hardware.pedals_model} ({hardware.pedals_type})\n"
         f"- **Laps analyzed**: {laps} valid\n"
         f"- **Reference lap**: {ref_time}\n"
-        f"- **Source**: `{metrics.session.source_path}`"
+        f"- **Source**: `{pathlib.PurePath(metrics.session.source_path).name}`"
     )
 
 
@@ -77,6 +82,8 @@ def _summary_bullets(
         hardware_verdict = (
             f"consider upgrading for {upgrade.weakness_key}: {upgrade.product['name']}"
         )
+    elif any(r.verdict == "hardware_limited" for r in hw_recs):
+        hardware_verdict = "your hardware limits at least one weakness, but no upgrade fits your budget and brand"
     key_setting = settings[1] if len(settings) > 1 else (settings[0] if settings else None)
     top_drill = drills[0] if drills else None
     lines = ["## Summary"]
@@ -139,7 +146,7 @@ def _section_diagnostic(metrics: MetricsResult, weaknesses: list[Weakness]) -> s
         lines.append(f"- **Cost math**: `{w.cost_math}`")
         lines.append(f"- **Channels used**: {', '.join(f'`{c}`' for c in w.channels_used)}")
         if w.corner_ids:
-            lines.append(f"- **Worst corners**: T{', T'.join(str(cid) for cid in w.corner_ids)}")
+            lines.append(f"- **Worst corners**: {', '.join(metrics.corner_label(cid) for cid in w.corner_ids)}")
         lines.append(f"- **Root cause**: **{w.root_cause.value}** — {w.root_cause_justification}")
         if w.inference_flag:
             lines.append(f"- **Inference flag**: {w.inference_flag}")
@@ -153,9 +160,8 @@ def _section_hardware(recs: list[HardwareRecommendation], hardware: HardwareInfo
     if all_no_upgrade or not recs:
         lines.append(
             f"**Verdict: your current hardware is not the bottleneck.** "
-            f"The {hardware.wheel_model} delivers {hardware.wheel_torque_nm:.1f} Nm DD, "
-            f"and the {hardware.pedals_model} ({hardware.pedals_type}) eliminates the "
-            "load-cell-vs-potentiometer noise problem that limits entry-level rigs. "
+            f"Current setup: {hardware.wheel_model} ({_wheel_spec(hardware)}) and "
+            f"{hardware.pedals_model} ({hardware.pedals_type}). "
             "Every diagnosed weakness in this session traces to technique or in-game settings."
         )
         lines.append("")

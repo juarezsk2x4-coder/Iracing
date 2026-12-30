@@ -71,7 +71,7 @@ def export_json(
         "ref_lap_time_s": _safe(ref.lap_time_s) if ref else None,
         "total_valid_laps": len(metrics.laps),
         "sample_rate_hz": metrics.session.sample_rate_hz,
-        "source_file": metrics.session.source_path,
+        "source_file": pathlib.PurePath(metrics.session.source_path).name,
     }
 
     laps_data = []
@@ -96,7 +96,7 @@ def export_json(
         weaknesses_data.append({
             "key": w.key,
             "name": w.name,
-            "metric_value": _safe(w.metric_value) if isinstance(w.metric_value, float) else str(w.metric_value),
+            "metric_value": _safe(w.metric_value) if isinstance(w.metric_value, (int, float)) else str(w.metric_value),
             "metric_unit": w.metric_unit,
             "lap_time_cost_s": _safe(w.lap_time_cost_s),
             "cost_math": w.cost_math,
@@ -121,6 +121,7 @@ def export_json(
         avg_speed_deficit = sum(speed_costs) / len(speed_costs) if speed_costs else 0
         corners_data.append({
             "corner_id": cid,
+            "lap_dist_m": _safe(metrics.corner_distance_m(cid)),
             "brake_cv": _safe(cv),
             "mean_speed_deficit_mps": _safe(avg_speed_deficit),
         })
@@ -162,8 +163,8 @@ def export_json(
             "channel_to_monitor": d.channel_to_monitor,
         })
 
-    all_no_upgrade = all(r.verdict == "no_upgrade_needed" for r in hw_recs)
-    hw_verdict = "not_bottleneck" if all_no_upgrade else "upgrade_recommended"
+    verdicts = {r.verdict for r in hw_recs}
+    hw_verdict = next((v for v in ("upgrade_recommended", "hardware_limited") if v in verdicts), "not_bottleneck")
 
     payload = {
         "meta": meta,
@@ -180,4 +181,4 @@ def export_json(
     }
 
     out = pathlib.Path(output_path)
-    out.write_text(json.dumps(payload, ensure_ascii=False, indent=2))
+    out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")

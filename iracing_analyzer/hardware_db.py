@@ -17,7 +17,7 @@ DEFAULT_DB_PATH = pathlib.Path(__file__).resolve().parent.parent / "data" / "har
 @dataclass
 class HardwareRecommendation:
     weakness_key: str
-    verdict: str  # 'no_upgrade_needed' | 'upgrade_recommended' | 'sidegrade'
+    verdict: str  # 'no_upgrade_needed' | 'upgrade_recommended' | 'hardware_limited' (but nothing to buy)
     summary: str
     product: dict | None
     counter_argument: str
@@ -28,7 +28,7 @@ def load_hardware_db(path: str | pathlib.Path | None = None) -> dict:
     p = pathlib.Path(path) if path else DEFAULT_DB_PATH
     if not p.exists():
         return {"wheelbases": [], "pedals": []}
-    with open(p, "r") as f:
+    with open(p, "r", encoding="utf-8") as f:
         data = yaml.safe_load(f)
     return data or {"wheelbases": [], "pedals": []}
 
@@ -67,7 +67,7 @@ def recommend_hardware(
         if budget_usd <= 0:
             recs.append(HardwareRecommendation(
                 weakness_key=w.key,
-                verdict="no_upgrade_needed",
+                verdict="hardware_limited",
                 summary=(
                     f"'{w.name}' is hardware-limited but user has no budget for upgrade. "
                     "Mitigate via settings tuning and technique drills below."
@@ -103,7 +103,7 @@ def recommend_hardware(
         if not candidates:
             recs.append(HardwareRecommendation(
                 weakness_key=w.key,
-                verdict="no_upgrade_needed",
+                verdict="hardware_limited",
                 summary=(
                     f"No product in the database (brand={brand_constraint}, budget=${budget_usd:.0f}) "
                     "meaningfully upgrades the user's current hardware for this weakness."

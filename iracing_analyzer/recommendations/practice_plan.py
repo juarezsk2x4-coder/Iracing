@@ -66,7 +66,7 @@ _DRILLS_BY_KEY: dict[str, PracticeDrill] = {
             "not a series of corrections."
         ),
         success_criterion="Steering jitter RMS < 0.015 rad across all corners.",
-        session_format="10-lap solo practice with FFB Damping = 5%",
+        session_format="10-lap solo practice",
         channel_to_monitor="SteeringWheelAngle high-pass RMS",
     ),
     "throttle_blips": PracticeDrill(

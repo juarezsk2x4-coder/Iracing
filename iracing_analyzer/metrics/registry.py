@@ -43,6 +43,18 @@ class MetricsResult:
     brake_cv_by_corner: dict[int, float]
     aggregate: dict[str, float] = field(default_factory=dict)
 
+    @property
+    def reference_corners(self) -> list[Corner]:
+        return next((m.corners for m in self.lap_metrics if m.lap is self.reference_lap), [])
+
+    def corner_distance_m(self, corner_id: int) -> float | None:
+        return next((c.lap_dist_apex for c in self.reference_corners if c.corner_id == corner_id), None)
+
+    def corner_label(self, corner_id: int) -> str:
+        """Corners are numbered in the order detected, which is not the track's official turn number."""
+        dist = self.corner_distance_m(corner_id)
+        return f"corner {corner_id}" + (f" ({dist:.0f} m)" if dist is not None else "")
+
 
 def compute_metrics(session: ParsedSession) -> MetricsResult:
     laps = split_laps(session)

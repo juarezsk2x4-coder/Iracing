@@ -64,9 +64,10 @@ def conversational_prompt(args: argparse.Namespace) -> tuple[HardwareInfo, Drive
     wheel = args.wheel or _prompt("Wheelbase model (e.g. 'Simagic Alpha Ultimate')")
     wheel_nm = args.wheel_torque if args.wheel_torque is not None else _prompt_float("Wheelbase peak torque (Nm)", 18.0)
     pedals = args.pedals or _prompt("Pedals model (e.g. 'Simagic P2000')")
-    print("Pedal type: 1=potentiometer, 2=hall_effect, 3=load_cell, 4=hydraulic")
-    ptype_raw = _prompt("Choose pedal type", "4")
-    pedal_type = PEDAL_TYPES.get(ptype_raw, "load_cell")
+    pedal_type = args.pedal_type
+    if not pedal_type:
+        print("Pedal type: 1=potentiometer, 2=hall_effect, 3=load_cell, 4=hydraulic")
+        pedal_type = PEDAL_TYPES.get(_prompt("Choose pedal type", "4"), "load_cell")
     rig = (args.rig if args.rig is not None else _prompt("Mounted on a rig? (y/n)", "y").lower().startswith("y"))
     driver_name = args.driver or _prompt("Driver name", "")
     irating = args.irating if args.irating is not None else _prompt_int("Current iRating", 1500)
@@ -181,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.output:
         out_path = pathlib.Path(args.output).expanduser()
-        out_path.write_text(report)
+        out_path.write_text(report, encoding="utf-8")
         print(f"\n✓ Report written to {out_path}")
         json_path = out_path.with_suffix(".json")
         export_json(metrics, weaknesses, hardware, hw_recs, settings, drills, driver, json_path)

@@ -45,7 +45,7 @@ def _classify_one(w: Weakness, hw: HardwareInfo) -> tuple[RootCause, str]:
         if hw.is_direct_drive:
             return (
                 RootCause.SETTINGS,
-                "DD wheel hardware is not the bottleneck — investigate FFB Damping/Smoothing settings "
+                "DD wheel hardware is not the bottleneck — rule out a shaking wheel (FFB strength, Damping) "
                 "and check for FFB clipping in the iRacing Black Box.",
             )
         return (
@@ -78,8 +78,8 @@ def _classify_one(w: Weakness, hw: HardwareInfo) -> tuple[RootCause, str]:
         if rate > 50.0 and hw.is_high_quality_pedals:
             return (
                 RootCause.SETTINGS,
-                "Pedal hardware is fine but in-game Brake Force Factor may be set too low, causing user to "
-                "over-press to reach peak — check Options > Drive > Pedals.",
+                "Pedal hardware is fine but the in-game brake response may not suit it, causing the driver to "
+                "over-press — check Options > Drive > Pedals.",
             )
         return RootCause.TECHNIQUE, "Driver-controlled — apply pressure in two stages: max bite, then bleed."
 

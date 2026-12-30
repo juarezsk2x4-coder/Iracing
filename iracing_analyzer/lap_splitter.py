@@ -8,6 +8,7 @@ from .ibt_parser import ParsedSession
 
 MIN_VALID_LAP_SECONDS = 30.0
 PIT_SPEED_MPS = 8.0
+MAX_DIST_STEP_M = 50.0  # no car covers this in one sample; a reset does
 MIN_LAP_COVERAGE = 0.95  # share of the track a lap must cover to count
 
 
@@ -67,6 +68,17 @@ def _covers_full_lap(lap_data: dict[str, list], track_length_m: float, rate: flo
     return travelled >= MIN_LAP_COVERAGE * track_length_m
 
 
+def _has_reset(lap_data: dict[str, list], track_length_m: float) -> bool:
+    """True if the car was put back elsewhere on track, so part of the lap was driven twice."""
+    dist = [d for d in lap_data.get("LapDist") or [] if d is not None]
+    for prev, cur in zip(dist, dist[1:]):
+        step = abs(cur - prev)
+        # LapDist may wrap at the line a sample after Lap changes; that is not a reset
+        if step > MAX_DIST_STEP_M and not (track_length_m > 0 and step > 0.95 * track_length_m):
+            return True
+    return False
+
+
 def split_laps(session: ParsedSession) -> list[LapData]:
     """Detect lap boundaries via the `Lap` channel and slice each lap."""
     lap_ch = session.data.get("Lap")
@@ -112,6 +124,7 @@ def split_laps(session: ParsedSession) -> list[LapData]:
         is_valid = (
             not is_pit
             and _covers_full_lap(sliced, track_length_m, rate)
+            and not _has_reset(sliced, track_length_m)
             and duration_s >= MIN_VALID_LAP_SECONDS
             and lap_time is not None
             and lap_time >= MIN_VALID_LAP_SECONDS

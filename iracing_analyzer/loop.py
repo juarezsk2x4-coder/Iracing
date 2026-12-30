@@ -60,7 +60,7 @@ def _drill_into_weakness(metrics: MetricsResult, weaknesses: list[Weakness]) -> 
     print(f"Root cause: {w.root_cause.value}")
     print(f"Justification: {w.root_cause_justification}")
     if w.corner_ids:
-        print(f"Worst corners: T{', T'.join(str(c) for c in w.corner_ids)}")
+        print(f"Worst corners: {', '.join(metrics.corner_label(c) for c in w.corner_ids)}")
     # Per-lap detail
     print("\nPer-lap values:")
     for lm in metrics.lap_metrics:
@@ -141,6 +141,6 @@ def _log_practice_result(weaknesses: list[Weakness]) -> None:
     outcome = input(f"Outcome for '{drill.title}' (pass/partial/fail): ").strip().lower()
     notes = input("Notes: ").strip()
     log_path = pathlib.Path.cwd() / "practice_log.txt"
-    with open(log_path, "a") as f:
+    with open(log_path, "a", encoding="utf-8") as f:
         f.write(f"{drill.title}\t{outcome}\t{notes}\n")
     print(f"Logged to {log_path}")
