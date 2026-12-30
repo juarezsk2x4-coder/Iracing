@@ -48,10 +48,21 @@ def _lap_appears_pit(lap_data: dict[str, list]) -> bool:
     return below > 0.4 * len(speed)
 
 
+def _track_length_m(session: ParsedSession) -> float:
+    """Length from the file's own track info ("6.9293 km"), else the furthest point reached."""
+    parts = str(session.weekend_info.get("TrackLength") or "").split()
+    if len(parts) == 2 and parts[1] == "km":
+        try:
+            return float(parts[0]) * 1000
+        except ValueError:
+            pass
+    return max((d for d in session.data.get("LapDist") or [] if d is not None), default=0.0)
+
+
 def _covers_full_lap(lap_data: dict[str, list], track_length_m: float, rate: float) -> bool:
     """False for laps cut short: a grid start part-way round, a reset, or a recording that ends."""
     if track_length_m <= 0:
-        return True  # no LapDist channel, nothing to compare with
+        return True  # track length unknown, nothing to compare with
     travelled = sum(v for v in lap_data["Speed"] if v is not None) / rate
     return travelled >= MIN_LAP_COVERAGE * track_length_m
 
@@ -74,7 +85,7 @@ def split_laps(session: ParsedSession) -> list[LapData]:
     laps: list[LapData] = []
     lap_last = session.data.get("LapLastLapTime")
     rate = session.sample_rate_hz
-    track_length_m = max((d for d in session.data.get("LapDist") or [] if d is not None), default=0.0)
+    track_length_m = _track_length_m(session)
 
     for idx in range(len(boundaries) - 1):
         start = boundaries[idx]
@@ -87,13 +98,13 @@ def split_laps(session: ParsedSession) -> list[LapData]:
 
         lap_time: float | None = None
         if lap_last:
-            # LapLastLapTime is populated at the start of the *next* lap. Look at
-            # the first few samples of the next lap if available.
-            next_start = boundaries[idx + 1] if idx + 1 < len(boundaries) - 1 else None
-            if next_start is not None and next_start < len(lap_last):
-                candidate = lap_last[next_start]
-                if candidate and candidate > 0:
-                    lap_time = float(candidate)
+            # iRacing updates LapLastLapTime up to ~2 s into the next lap; until
+            # then it still holds the time of the lap before this one
+            if end < len(lap_last):
+                stale = lap_last[end - 1]
+                updated = next((t for t in lap_last[end : end + int(5 * rate)] if t != stale), None)
+                if updated and updated > 0:
+                    lap_time = float(updated)
         if lap_time is None and duration_s >= MIN_VALID_LAP_SECONDS:
             lap_time = duration_s
 

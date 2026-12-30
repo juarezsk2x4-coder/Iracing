@@ -96,3 +96,19 @@ def test_partial_lap_is_never_the_reference():
     laps = split_laps(ParsedSession([], [], {}, {}, {}, 7200, 60.0, data))
     assert [lap.is_valid for lap in laps] == [False, True]
     assert find_reference_lap(laps).lap_number == 1
+
+
+def test_recording_with_only_part_of_a_lap_has_no_valid_lap():
+    # 40 s driven on a 6.9 km track: LapDist alone cannot show the lap is short
+    data = {"Speed": [50.0] * 2400, "Lap": [0] * 2400, "LapDist": [50 * i / 60 for i in range(2400)]}
+    session = ParsedSession([], [], {}, {}, {"TrackLength": "6.9293 km"}, 2400, 60.0, data)
+    assert [lap.is_valid for lap in split_laps(session)] == [False]
+
+
+def test_lap_time_belongs_to_the_lap_that_set_it():
+    # LapLastLapTime changes a little after the line, as in real recordings
+    n = 60 * 90
+    last = [0.0] * n + [0.0] * 60 + [90.004] * (n - 60) + [90.004] * 60 + [89.5] * (n - 60)
+    data = {"Speed": [50.0] * 3 * n, "Lap": [1] * n + [2] * n + [3] * n, "LapLastLapTime": last}
+    laps = split_laps(ParsedSession([], [], {}, {}, {}, 3 * n, 60.0, data))
+    assert [lap.lap_time_s for lap in laps] == [90.004, 89.5, 90.0]

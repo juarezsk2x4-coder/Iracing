@@ -128,7 +128,10 @@ def run_analysis(hardware: HardwareInfo, driver: DriverContext, ibt_path: str):
     print(f"→ Computing metrics across {session.total_samples} samples at {session.sample_rate_hz:.0f} Hz ...")
     metrics = compute_metrics(session)
     if not metrics.lap_metrics:
-        return "# Analysis Failed\n\nNo valid laps detected in this file.", metrics, [], [], [], []
+        raise ValueError(
+            f"No complete lap in this file ({session.total_samples / session.sample_rate_hz:.0f} s recorded). "
+            "Record at least two full laps without entering the pits."
+        )
     print(f"→ Detected {len(metrics.laps)} valid laps; reference lap = {metrics.reference_lap.lap_number}")
     weaknesses = rank_weaknesses(metrics)
     classify_weaknesses(weaknesses, hardware)
