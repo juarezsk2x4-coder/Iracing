@@ -46,6 +46,15 @@ def export_json(
 ) -> None:
     ref = metrics.reference_lap
 
+    # iRacing can log the same lap number twice (e.g. after a reset), so number
+    # the repeats 8, 8.2, 8.3 to stop one lap's trace overwriting another's
+    lap_keys: dict[int, str] = {}
+    seen: dict[int, int] = {}
+    for lm in metrics.lap_metrics:
+        n = lm.lap.lap_number
+        seen[n] = seen.get(n, 0) + 1
+        lap_keys[id(lm.lap)] = str(n) if seen[n] == 1 else f"{n}.{seen[n]}"
+
     meta = {
         "driver": driver.name,
         "car": driver.car,
@@ -58,6 +67,7 @@ def export_json(
         "pedals_type": hardware.pedals_type,
         "has_rig": hardware.has_rig,
         "ref_lap_number": ref.lap_number if ref else None,
+        "ref_lap_key": lap_keys.get(id(ref)) if ref else None,
         "ref_lap_time_s": _safe(ref.lap_time_s) if ref else None,
         "total_valid_laps": len(metrics.laps),
         "sample_rate_hz": metrics.session.sample_rate_hz,
@@ -68,6 +78,7 @@ def export_json(
     for lm in metrics.lap_metrics:
         laps_data.append({
             "lap_number": lm.lap.lap_number,
+            "lap_key": lap_keys[id(lm.lap)],
             "lap_time_s": _safe(lm.lap.lap_time_s),
             "is_reference": lm.lap is ref,
             "mean_brake_rate": _safe(lm.mean_brake_rate),
@@ -127,7 +138,7 @@ def export_json(
             if raw:
                 entry[ch] = _downsample(raw, n)
         if entry:
-            telemetry[str(lm.lap.lap_number)] = entry
+            telemetry[lap_keys[id(lm.lap)]] = entry
 
     settings_data = []
     for s in settings:

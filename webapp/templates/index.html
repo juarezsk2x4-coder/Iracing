@@ -810,7 +810,7 @@ const CHART_BG = '#12141a';
 // ── LAP TIMES ───────────────────────────────────────────────────────────────
 (function() {
   const laps = DATA.laps;
-  const labels = laps.map(l => 'L' + l.lap_number);
+  const labels = laps.map(l => 'L' + (l.lap_key ?? l.lap_number));
   const times = laps.map(l => l.lap_time_s);
   const colors = laps.map(l => l.is_reference ? '#ffd166' : '#4895ef88');
   const borders = laps.map(l => l.is_reference ? '#ffd166' : '#4895ef');
@@ -936,7 +936,7 @@ const CHART_BG = '#12141a';
 // ── TELEMETRY TRACES ────────────────────────────────────────────────────────
 (function() {
   const TELEMETRY = DATA.telemetry;
-  const refLap = String(DATA.meta.ref_lap_number);
+  const refLap = String(DATA.meta.ref_lap_key ?? DATA.meta.ref_lap_number);
   const lapNumbers = Object.keys(TELEMETRY).sort((a, b) => +a - +b);
 
   const CH_CONFIG = {
@@ -1388,8 +1388,22 @@ if (window.innerWidth < 700) {
     setTimeout(() => { toast.style.opacity = '0'; }, 1800);
   });
 
-  document.getElementById('cfgReset').addEventListener('click', () => {
-    if (!confirm('Reset all settings to recommended values?')) return;
+  // Second press confirms: browser pop-ups are blocked when the page is embedded
+  const resetBtn = document.getElementById('cfgReset');
+  const resetLabel = resetBtn.textContent;
+  let resetTimer = null;
+  function disarmReset() {
+    clearTimeout(resetTimer);
+    resetTimer = null;
+    resetBtn.textContent = resetLabel;
+  }
+  resetBtn.addEventListener('click', () => {
+    if (!resetTimer) {
+      resetBtn.textContent = 'Press again to reset';
+      resetTimer = setTimeout(disarmReset, 4000);
+      return;
+    }
+    disarmReset();
     DEFS.forEach(def => {
       const slider = document.getElementById(`sl_${def.key}`);
       const valDisplay = document.getElementById(`val_${def.key}`);
@@ -1409,7 +1423,10 @@ if (window.innerWidth < 700) {
     save(state);
   });
 
-  document.getElementById('cfgExport').addEventListener('click', () => {
+  // Inside a Claude artifact, plain download links are blocked and this is used instead
+  const artifactDownloads = window.claude?.use ? window.claude.use('downloads') : null;
+
+  document.getElementById('cfgExport').addEventListener('click', async () => {
     const payload = {
       driver: DATA.meta.driver,
       car: DATA.meta.car,
@@ -1430,9 +1447,16 @@ if (window.innerWidth < 700) {
         };
       }),
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const text = JSON.stringify(payload, null, 2);
+    const filename = `iracing-myconfig-${DATA.meta.car.replace(/[^\w.-]+/g,'_')}.json`;
+    const downloads = await artifactDownloads;
+    if (downloads) {
+      try { await downloads.save({ filename, data: text }); } catch { /* declined by the viewer */ }
+      return;
+    }
+    const blob = new Blob([text], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = `iracing-myconfig-${DATA.meta.car.replace(/\s+/g,'_')}.json`;
+    a.download = filename;
     a.click();
   });
 

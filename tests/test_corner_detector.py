@@ -25,7 +25,7 @@ def _synthetic_lap(corner_count: int = 3, rate: float = 60.0) -> LapData:
         end_sample=total,
         lap_time_s=total / rate,
         is_valid=True,
-        data={"Speed": speed, "LateralAccel": lat, "LapDist": list(range(total))},
+        data={"Speed": speed, "LatAccel": lat, "LapDist": list(range(total))},
         sample_rate_hz=rate,
     )
 

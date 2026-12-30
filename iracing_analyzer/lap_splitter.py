@@ -8,6 +8,7 @@ from .ibt_parser import ParsedSession
 
 MIN_VALID_LAP_SECONDS = 30.0
 PIT_SPEED_MPS = 8.0
+MIN_LAP_COVERAGE = 0.95  # share of the track a lap must cover to count
 
 
 @dataclass
@@ -47,6 +48,14 @@ def _lap_appears_pit(lap_data: dict[str, list]) -> bool:
     return below > 0.4 * len(speed)
 
 
+def _covers_full_lap(lap_data: dict[str, list], track_length_m: float, rate: float) -> bool:
+    """False for laps cut short: a grid start part-way round, a reset, or a recording that ends."""
+    if track_length_m <= 0:
+        return True  # no LapDist channel, nothing to compare with
+    travelled = sum(v for v in lap_data["Speed"] if v is not None) / rate
+    return travelled >= MIN_LAP_COVERAGE * track_length_m
+
+
 def split_laps(session: ParsedSession) -> list[LapData]:
     """Detect lap boundaries via the `Lap` channel and slice each lap."""
     lap_ch = session.data.get("Lap")
@@ -65,6 +74,7 @@ def split_laps(session: ParsedSession) -> list[LapData]:
     laps: list[LapData] = []
     lap_last = session.data.get("LapLastLapTime")
     rate = session.sample_rate_hz
+    track_length_m = max((d for d in session.data.get("LapDist") or [] if d is not None), default=0.0)
 
     for idx in range(len(boundaries) - 1):
         start = boundaries[idx]
@@ -90,6 +100,7 @@ def split_laps(session: ParsedSession) -> list[LapData]:
         is_pit = _lap_appears_pit(sliced)
         is_valid = (
             not is_pit
+            and _covers_full_lap(sliced, track_length_m, rate)
             and duration_s >= MIN_VALID_LAP_SECONDS
             and lap_time is not None
             and lap_time >= MIN_VALID_LAP_SECONDS

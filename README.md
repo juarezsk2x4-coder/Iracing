@@ -36,7 +36,7 @@ iracing-analyze \
 
 `.ibt.zip` archives are extracted automatically. The tool prints the channel
 inventory before analysis; required channels are `Speed`, `Brake`, `Throttle`,
-`Lap`. Optional channels (`SteeringWheelAngle`, `LateralAccel`, `LapDist`, …)
+`Lap`. Optional channels (`SteeringWheelAngle`, `LatAccel`, `LapDist`, …)
 degrade gracefully — affected metrics are flagged `[CHANNEL UNAVAILABLE]` in
 the report rather than silently inferred.
 
@@ -54,6 +54,11 @@ session (`data/sample_report.json`) if there is none. It is reachable only from
 your own computer unless you pass `--host 0.0.0.0`.
 
 `python build_static.py` writes the same page as one file, `docs/index.html`.
+
+## Lap numbers
+
+iRacing can log a lap number twice in one session. The dashboard labels the
+second one `L8.2`.
 
 ## Test
 

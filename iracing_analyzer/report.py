@@ -104,7 +104,7 @@ def _channel_inventory(metrics: MetricsResult) -> str:
     available = set(metrics.session.channels_available)
     rows = []
     for ch in ["Speed", "Brake", "Throttle", "Lap", "SteeringWheelAngle",
-               "LapDist", "LateralAccel", "OnPitRoad", "LapLastLapTime",
+               "LapDist", "LatAccel", "OnPitRoad", "LapLastLapTime",
                "BrakeRaw", "Gear", "RPM"]:
         ok = "✅" if ch in available else "❌"
         unit = metrics.session.channel_meta.get(ch).unit if ch in metrics.session.channel_meta else "—"

@@ -40,6 +40,7 @@ def detect_corners(
     min_speed_drop_pct: float = 0.08,
     min_duration_samples: int = 6,
     apex_window: int = 15,
+    scan_samples: int = 120,  # 2 s at iRacing's 60 Hz; real braking and exits outlast 1 s
     lat_accel_threshold: float = 2.94,  # m/s^2 = 0.3g
 ) -> list[Corner]:
     """Detect corners as qualified local minima in the Speed channel."""
@@ -47,7 +48,7 @@ def detect_corners(
     if not speed or len(speed) < apex_window * 2 + 1:
         return []
     smoothed = _rolling_mean([float(v) for v in speed], window=5)
-    lat = lap.data.get("LateralAccel")
+    lat = lap.data.get("LatAccel")
     lap_dist = lap.data.get("LapDist")
 
     n = len(smoothed)
@@ -65,7 +66,7 @@ def detect_corners(
 
     for apex in candidates:
         # find pre-corner max within a look-back window
-        lookback = max(0, apex - apex_window * 3)
+        lookback = max(0, apex - scan_samples)
         pre_max = max(smoothed[lookback:apex]) if apex > lookback else smoothed[apex]
         if pre_max <= 0:
             continue
@@ -76,13 +77,13 @@ def detect_corners(
         # entry: scan back to where speed > apex_speed * 1.08
         entry = apex
         threshold = smoothed[apex] * 1.08
-        for j in range(apex - 1, max(-1, apex - apex_window * 4), -1):
+        for j in range(apex - 1, max(-1, apex - scan_samples), -1):
             if smoothed[j] >= threshold:
                 entry = j
                 break
         # exit: scan forward to recovery
         exit_s = apex
-        for j in range(apex + 1, min(n, apex + apex_window * 4)):
+        for j in range(apex + 1, min(n, apex + scan_samples)):
             if smoothed[j] >= threshold:
                 exit_s = j
                 break

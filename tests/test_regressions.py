@@ -1,9 +1,16 @@
 """Regression tests for bugs found in review."""
+import json
+
 from iracing_analyzer import cli
 from iracing_analyzer.corner_detector import detect_corners
-from iracing_analyzer.lap_splitter import LapData
+from iracing_analyzer.ibt_parser import OPTIONAL_CHANNELS, ParsedSession
+from iracing_analyzer.json_export import export_json
+from iracing_analyzer.lap_splitter import LapData, find_reference_lap, split_laps
 from iracing_analyzer.metrics.brake_metrics import BrakeZone, peak_pressure_cv
+from iracing_analyzer.metrics.registry import compute_metrics
 from iracing_analyzer.metrics.steering_metrics import over_correction_count
+from iracing_analyzer.report import DriverContext
+from iracing_analyzer.root_cause import HardwareInfo
 
 
 def _lap(speed, **channels):
@@ -51,3 +58,41 @@ def test_explicit_zero_flags_are_not_replaced_by_prompt_defaults(monkeypatch):
     hardware, driver, _ = cli.conversational_prompt(args)
     assert hardware.wheel_torque_nm == 0
     assert driver.irating == 0
+
+
+def test_acceleration_channels_use_iracing_names():
+    assert {"LatAccel", "LongAccel"} <= set(OPTIONAL_CHANNELS)
+
+
+def test_slowing_down_in_a_straight_line_is_not_a_corner():
+    speed = _interpolate([(0, 60), (40, 60), (80, 30), (120, 60), (160, 60)])
+    assert detect_corners(_lap(speed, LatAccel=[0.2] * len(speed))) == []
+    assert len(detect_corners(_lap(speed, LatAccel=[-15.0] * len(speed)))) == 1
+
+
+def test_corner_with_long_braking_and_slow_exit_is_found():
+    # 1.7 s from top speed to apex, flattening out before the slowest point
+    speed = _interpolate([(0, 60), (60, 60), (110, 32), (160, 30), (230, 32), (300, 60), (360, 60)])
+    assert len(detect_corners(_lap(speed))) == 1
+
+
+def test_repeated_lap_number_keeps_both_traces(tmp_path):
+    one = _interpolate([(0, 60), (900, 60), (960, 30), (1020, 60), (1999, 60)])
+    n = len(one)
+    data = {"Speed": one * 3, "Brake": [0.0] * 3 * n, "Throttle": [1.0] * 3 * n,
+            "Lap": [8] * n + [9] * n + [8] * n}
+    metrics = compute_metrics(ParsedSession([], [], {}, {}, {}, 3 * n, 60.0, data))
+    out = tmp_path / "r.json"
+    export_json(metrics, [], HardwareInfo(), [], [], [], DriverContext(), out)
+    report = json.loads(out.read_text())
+    assert [lap["lap_key"] for lap in report["laps"]] == ["8", "9", "8.2"]
+    assert set(report["telemetry"]) == {"8", "9", "8.2"}
+
+
+def test_partial_lap_is_never_the_reference():
+    # a 40 s half lap from the grid, then a full 80 s lap of a 4 km track
+    data = {"Speed": [50.0] * 7200, "Lap": [0] * 2400 + [1] * 4800,
+            "LapDist": [2000 + 50 * i / 60 for i in range(2400)] + [50 * i / 60 for i in range(4800)]}
+    laps = split_laps(ParsedSession([], [], {}, {}, {}, 7200, 60.0, data))
+    assert [lap.is_valid for lap in laps] == [False, True]
+    assert find_reference_lap(laps).lap_number == 1

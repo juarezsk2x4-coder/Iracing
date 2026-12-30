@@ -56,7 +56,7 @@ def _lap_with_brake_and_steer(rate: float = 60.0, corner_count: int = 2) -> LapD
             "Brake": brake,
             "Throttle": throttle,
             "SteeringWheelAngle": steering,
-            "LateralAccel": lat,
+            "LatAccel": lat,
             "LapDist": list(range(total)),
         },
         sample_rate_hz=rate,

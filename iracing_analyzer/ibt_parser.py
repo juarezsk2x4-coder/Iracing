@@ -28,8 +28,8 @@ REQUIRED_CHANNELS = ["Speed", "Brake", "Throttle", "Lap"]
 OPTIONAL_CHANNELS = [
     "SteeringWheelAngle",
     "SteeringWheelTorque",
-    "LateralAccel",
-    "LongitudinalAccel",
+    "LatAccel",
+    "LongAccel",
     "LapDist",
     "LapDistPct",
     "OnPitRoad",
