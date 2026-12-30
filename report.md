@@ -4,12 +4,12 @@
 - **Car**: Porsche 911 GT3 R (992)
 - **Track**: Road Atlanta
 - **Hardware**: Simagic Alpha Ultimate (18.0 Nm DD) + Simagic P2000 (hydraulic)
-- **Laps analyzed**: 11 valid
-- **Reference lap**: 83.583s (lap 9)
-- **Source**: `/root/.claude/uploads/e7f4ec93-58c5-49b2-8ad2-c2c91f1d80ee/d20ba2a0-porsche992rgt3_roadatlanta_full_20260506_204256.ibt.zip`
+- **Laps analyzed**: 10 valid
+- **Reference lap**: 83.588s (lap 9)
+- **Source**: `/root/.claude/uploads/092e8ac5-1a2f-5d01-a955-d56807744a49/aaac7e8c-porsche992rgt3_roadatlanta_full_20260506_204256.ibt.zip`
 
 ## Summary
-- **Top weakness**: Throttle hesitation / lift events at corner exit — ~0.778s/lap (technique-limited)
+- **Top weakness**: Throttle hesitation / lift events at corner exit — ~2.040s/lap (technique-limited)
 - **Hardware verdict**: your current hardware is not the bottleneck
 - **Key setting change**: Force Feedback Damping → 5-10% on DD wheels (start at 5; increase by 1 until jitter quiets)
 - **Top drill**: Commit-To-One Throttle
@@ -23,61 +23,59 @@
 | `Lap` |  | ✅ |
 | `SteeringWheelAngle` | rad | ✅ |
 | `LapDist` | m | ✅ |
-| `LateralAccel` | — | ❌ |
+| `LatAccel` | m/s^2 | ✅ |
 | `OnPitRoad` |  | ✅ |
 | `LapLastLapTime` | s | ✅ |
 | `BrakeRaw` | % | ✅ |
 | `Gear` |  | ✅ |
 | `RPM` | revs/min | ✅ |
 
-_Missing optional channels: LateralAccel, LongitudinalAccel._ Affected metrics are flagged inline as **[CHANNEL UNAVAILABLE — inferred]**.
-
 ## 1. Telemetry Diagnostic
 Weaknesses ranked by estimated lap-time cost (highest first):
 
 ### 1. Throttle hesitation / lift events at corner exit
-- **Estimated cost**: ~0.778s/lap
-- **Metric value**: 97.2727 blips/lap
-- **Cost math**: `0.008s × 97.3 blips/lap [HEURISTIC]`
+- **Estimated cost**: ~2.040s/lap
+- **Metric value**: 255.0000 blips/lap
+- **Cost math**: `0.008s × 255.0 blips/lap [HEURISTIC]`
 - **Channels used**: `Throttle`
 - **Root cause**: **technique-limited** — Hesitation / coarse throttle = driver second-guessing. Drill: commit to one throttle application per corner; if it doesn't work, change line, not throttle.
 
 ### 2. Inconsistent peak brake pressure across laps
-- **Estimated cost**: ~0.402s/lap
-- **Metric value**: 0.2999 coefficient of variation
-- **Cost math**: `(CV=0.300 - 0.07) × 0.25 × 7 corners [HEURISTIC] (worst: T1 CV=0.448)`
+- **Estimated cost**: ~0.552s/lap
+- **Metric value**: 0.2539 coefficient of variation
+- **Cost math**: `(CV=0.254 - 0.07) × 0.25 × 12 corners [HEURISTIC] (worst: T3 CV=0.388)`
 - **Channels used**: `Brake`
-- **Worst corners**: T1
+- **Worst corners**: T3
 - **Root cause**: **technique-limited** — Pedals (Simagic P2000 / hydraulic) already eliminate sensor noise. Inconsistency is in the foot — driver pressure modulation.
 
 ### 3. Coarse throttle application (high jerk)
-- **Estimated cost**: ~0.351s/lap
-- **Metric value**: 0.0400 jerk score
-- **Cost math**: `(jerk=0.0400 - 0.015) × 2.0 × 7 corners [HEURISTIC]`
+- **Estimated cost**: ~0.545s/lap
+- **Metric value**: 0.0377 jerk score
+- **Cost math**: `(jerk=0.0377 - 0.015) × 2.0 × 12 corners [HEURISTIC]`
 - **Channels used**: `Throttle`
 - **Root cause**: **technique-limited** — Hesitation / coarse throttle = driver second-guessing. Drill: commit to one throttle application per corner; if it doesn't work, change line, not throttle.
 
-### 4. Steering input jitter inside corners
-- **Estimated cost**: ~0.069s/lap
-- **Metric value**: 0.0397 rad RMS
-- **Cost math**: `(jitter_rms=0.0397 - 0.015) × 0.4 × 7 corners [HEURISTIC]`
-- **Channels used**: `SteeringWheelAngle`
-- **Root cause**: **settings-limited** — DD wheel hardware is not the bottleneck — investigate FFB Damping/Smoothing settings and check for FFB clipping in the iRacing Black Box.
+### 4. Mid-corner minimum speed deficit vs. reference lap
+- **Estimated cost**: ~0.301s/lap
+- **Metric value**: 0.3014 seconds/lap
+- **Cost math**: `sum(-Δv × d / v²) across matched corners [PHYSICS-BASED]`
+- **Channels used**: `Speed`, `LapDist`
+- **Worst corners**: T1, T4, T3
+- **Root cause**: **technique-limited** — Mid-corner speed is the sum of entry, line, and trust. Address by working on trail-braking and a later, slower turn-in to carry rotation.
 
 ### 5. Brake application rate outside ideal band
-- **Estimated cost**: ~0.059s/lap
-- **Metric value**: 7.9735 %/100ms
-- **Cost math**: `slow brake onset: (7.0% deficit) × 0.0012s × 7 corners [HEURISTIC]`
+- **Estimated cost**: ~0.107s/lap
+- **Metric value**: 7.5383 %/100ms
+- **Cost math**: `slow brake onset: (7.5% deficit) × 0.0012s × 12 corners [HEURISTIC]`
 - **Channels used**: `Brake`
 - **Root cause**: **technique-limited** — Slow brake onset = driver not 'stabbing' the pedal at threshold. Drill: practise threshold braking with target peak achieved within 200ms.
 
-### 6. Mid-corner minimum speed deficit vs. reference lap
-- **Estimated cost**: ~0.058s/lap
-- **Metric value**: 0.0576 seconds/lap
-- **Cost math**: `sum(-Δv × d / v²) across matched corners [PHYSICS-BASED]`
-- **Channels used**: `Speed`, `LapDist`
-- **Worst corners**: T3, T1, T4
-- **Root cause**: **technique-limited** — Mid-corner speed is the sum of entry, line, and trust. Address by working on trail-braking and a later, slower turn-in to carry rotation.
+### 6. Steering input jitter inside corners
+- **Estimated cost**: ~0.075s/lap
+- **Metric value**: 0.0306 rad RMS
+- **Cost math**: `(jitter_rms=0.0306 - 0.015) × 0.4 × 12 corners [HEURISTIC]`
+- **Channels used**: `SteeringWheelAngle`
+- **Root cause**: **settings-limited** — DD wheel hardware is not the bottleneck — investigate FFB Damping/Smoothing settings and check for FFB clipping in the iRacing Black Box.
 
 
 ## 2. Hardware Recommendation
@@ -172,24 +170,24 @@ Counter-argument: a higher-torque wheel could in theory deliver more detail near
 flowchart TD
     SIG["Telemetry channels<br/>(IBT file)"]
     SIG --> DET{"Detect weakness"}
-    DET --> W1["Throttle hesitation / lift events at corner exit<br/>~0.778 s/lap"]
+    DET --> W1["Throttle hesitation / lift events at corner exit<br/>~2.040 s/lap"]
     W1 --> RC1{"technique-limited"}
     RC1 --> A1["Practice drill"]
-    DET --> W2["Inconsistent peak brake pressure across laps<br/>~0.402 s/lap"]
+    DET --> W2["Inconsistent peak brake pressure across laps<br/>~0.552 s/lap"]
     W2 --> RC2{"technique-limited"}
     RC2 --> A2["Practice drill"]
-    DET --> W3["Coarse throttle application (high jerk)<br/>~0.351 s/lap"]
+    DET --> W3["Coarse throttle application (high jerk)<br/>~0.545 s/lap"]
     W3 --> RC3{"technique-limited"}
     RC3 --> A3["Practice drill"]
-    DET --> W4["Steering input jitter inside corners<br/>~0.069 s/lap"]
-    W4 --> RC4{"settings-limited"}
-    RC4 --> A4["In-game setting change"]
-    DET --> W5["Brake application rate outside ideal band<br/>~0.059 s/lap"]
+    DET --> W4["Mid-corner minimum speed deficit vs. reference lap<br/>~0.301 s/lap"]
+    W4 --> RC4{"technique-limited"}
+    RC4 --> A4["Practice drill"]
+    DET --> W5["Brake application rate outside ideal band<br/>~0.107 s/lap"]
     W5 --> RC5{"technique-limited"}
     RC5 --> A5["Practice drill"]
-    DET --> W6["Mid-corner minimum speed deficit vs. reference lap<br/>~0.058 s/lap"]
-    W6 --> RC6{"technique-limited"}
-    RC6 --> A6["Practice drill"]
+    DET --> W6["Steering input jitter inside corners<br/>~0.075 s/lap"]
+    W6 --> RC6{"settings-limited"}
+    RC6 --> A6["In-game setting change"]
 ```
 
 ## Notes
