@@ -62,14 +62,14 @@ def conversational_prompt(args: argparse.Namespace) -> tuple[HardwareInfo, Drive
     car = args.car or _prompt("Car (e.g. 'Porsche 911 GT3 R (992)')")
     track = args.track or _prompt("Track (e.g. 'Road Atlanta')")
     wheel = args.wheel or _prompt("Wheelbase model (e.g. 'Simagic Alpha Ultimate')")
-    wheel_nm = args.wheel_torque or _prompt_float("Wheelbase peak torque (Nm)", 18.0)
+    wheel_nm = args.wheel_torque if args.wheel_torque is not None else _prompt_float("Wheelbase peak torque (Nm)", 18.0)
     pedals = args.pedals or _prompt("Pedals model (e.g. 'Simagic P2000')")
     print("Pedal type: 1=potentiometer, 2=hall_effect, 3=load_cell, 4=hydraulic")
     ptype_raw = _prompt("Choose pedal type", "4")
     pedal_type = PEDAL_TYPES.get(ptype_raw, "load_cell")
     rig = (args.rig if args.rig is not None else _prompt("Mounted on a rig? (y/n)", "y").lower().startswith("y"))
     driver_name = args.driver or _prompt("Driver name", "")
-    irating = args.irating or _prompt_int("Current iRating", 1500)
+    irating = args.irating if args.irating is not None else _prompt_int("Current iRating", 1500)
     target = args.target or _prompt("Target / goals", "consistent improvement")
     budget = args.budget if args.budget is not None else _prompt_float("Hardware upgrade budget (USD, 0 = none)", 0.0)
     brand = args.brand or _prompt("Brand constraint (e.g. 'Simagic', 'any')", "any")
@@ -152,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.non_interactive:
             hardware = HardwareInfo(
                 wheel_model=args.wheel or "",
-                wheel_torque_nm=args.wheel_torque or 0.0,
+                wheel_torque_nm=args.wheel_torque if args.wheel_torque is not None else 0.0,
                 pedals_model=args.pedals or "",
                 pedals_type=args.pedal_type or "unknown",
                 has_rig=bool(args.rig),
@@ -160,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             driver = DriverContext(
                 name=args.driver or "",
-                irating=args.irating or 0,
+                irating=args.irating if args.irating is not None else 0,
                 target=args.target or "",
                 car=args.car or "",
                 track=args.track or "",

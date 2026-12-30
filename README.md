@@ -40,6 +40,21 @@ inventory before analysis; required channels are `Speed`, `Brake`, `Throttle`,
 degrade gracefully — affected metrics are flagged `[CHANNEL UNAVAILABLE]` in
 the report rather than silently inferred.
 
+## Dashboard
+
+```
+pip install -e ".[web]"
+python webapp/app.py                      # then open http://localhost:5000
+python webapp/app.py --data my.json       # a specific report
+```
+
+The analyzer writes a `.json` file next to `--output`; that is the dashboard's
+input. Without `--data` it shows `report.json`, or a clearly labelled made-up
+session (`data/sample_report.json`) if there is none. It is reachable only from
+your own computer unless you pass `--host 0.0.0.0`.
+
+`python build_static.py` writes the same page as one file, `docs/index.html`.
+
 ## Test
 
 ```

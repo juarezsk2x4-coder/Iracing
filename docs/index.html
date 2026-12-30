@@ -191,7 +191,7 @@ canvas { max-height: 340px; }
 .cost-num { font-family: var(--mono); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .math-code { font-family: var(--mono); font-size: 11px; color: var(--text-3); }
 /* ── SETTINGS GRID ── */
-.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
 .setting-card {
   background: var(--bg-card); border: 1px solid var(--border);
   border-radius: 12px; padding: 18px;
@@ -210,7 +210,7 @@ canvas { max-height: 340px; }
 .setting-rationale { font-size: 12px; color: var(--text-2); margin-bottom: 6px; }
 .setting-source { font-size: 11px; color: var(--text-3); }
 /* ── DRILLS ── */
-.drills-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.drills-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
 .drill-card {
   background: var(--bg-card); border: 1px solid var(--border);
   border-radius: 12px; overflow: hidden;
@@ -299,7 +299,7 @@ footer {
   border: 1px solid var(--yellow); color: var(--yellow);
   background: rgba(255,209,102,.08);
 }
-.cfg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+.cfg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; }
 .cfg-card {
   background: var(--bg-card); border: 1px solid var(--border);
   border-radius: 12px; padding: 18px; position: relative;
@@ -408,10 +408,14 @@ footer {
   nav { padding: 0 16px; }
   .container { padding: 0 16px; }
   .nav-links a { padding: 6px 10px; font-size: 12px; }
+  .nav-links { overflow-x: auto; min-width: 0; }
+  .nav-links a { flex: none; }
+  .chart-wrap { min-width: 0; overflow-x: auto; }
 }
 </style>
 </head>
 <body>
+
 
 
 
@@ -434,6 +438,8 @@ footer {
     <a href="#myconfig" style="color:var(--yellow);font-weight:700">⚙ My Config</a>
   </div>
 </nav>
+
+
 
 <!-- HERO -->
 <div class="hero">
@@ -580,7 +586,7 @@ footer {
       <div class="wcard-bottom">
         <span class="tag tag-technique">technique-limited</span>
         
-        <div class="wcard-just" style="width:100%;margin-top:6px">Slow brake onset = driver not 'stabbing' the pedal at threshold. Drill: practise threshold braking with target peak achi…</div>
+        <div class="wcard-just" style="width:100%;margin-top:6px">Slow brake onset = driver not &#39;stabbing&#39; the pedal at threshold. Drill: practise threshold braking with target peak achi…</div>
       </div>
     </div>
     
@@ -958,26 +964,26 @@ footer {
   </div>
   <div class="mermaid-wrap">
     <div class="mermaid" id="mermaidDiagram">flowchart TD
-    SIG["Telemetry channels<br/>(IBT file)"]
-    SIG --> DET{"Detect weakness"}
-    DET --> W1["Throttle hesitation / lift events at corner exit<br/>~0.778 s/lap"]
-    W1 --> RC1{"technique-limited"}
-    RC1 --> A1["Practice drill"]
-    DET --> W2["Inconsistent peak brake pressure across laps<br/>~0.402 s/lap"]
-    W2 --> RC2{"technique-limited"}
-    RC2 --> A2["Practice drill"]
-    DET --> W3["Coarse throttle application (high jerk)<br/>~0.351 s/lap"]
-    W3 --> RC3{"technique-limited"}
-    RC3 --> A3["Practice drill"]
-    DET --> W4["Steering input jitter inside corners<br/>~0.069 s/lap"]
-    W4 --> RC4{"settings-limited"}
-    RC4 --> A4["In-game setting change"]
-    DET --> W5["Brake application rate outside ideal band<br/>~0.059 s/lap"]
-    W5 --> RC5{"technique-limited"}
-    RC5 --> A5["Practice drill"]
-    DET --> W6["Mid-corner minimum speed deficit vs. reference lap<br/>~0.058 s/lap"]
-    W6 --> RC6{"technique-limited"}
-    RC6 --> A6["Practice drill"]</div>
+    SIG[&#34;Telemetry channels&lt;br/&gt;(IBT file)&#34;]
+    SIG --&gt; DET{&#34;Detect weakness&#34;}
+    DET --&gt; W1[&#34;Throttle hesitation / lift events at corner exit&lt;br/&gt;~0.778 s/lap&#34;]
+    W1 --&gt; RC1{&#34;technique-limited&#34;}
+    RC1 --&gt; A1[&#34;Practice drill&#34;]
+    DET --&gt; W2[&#34;Inconsistent peak brake pressure across laps&lt;br/&gt;~0.402 s/lap&#34;]
+    W2 --&gt; RC2{&#34;technique-limited&#34;}
+    RC2 --&gt; A2[&#34;Practice drill&#34;]
+    DET --&gt; W3[&#34;Coarse throttle application (high jerk)&lt;br/&gt;~0.351 s/lap&#34;]
+    W3 --&gt; RC3{&#34;technique-limited&#34;}
+    RC3 --&gt; A3[&#34;Practice drill&#34;]
+    DET --&gt; W4[&#34;Steering input jitter inside corners&lt;br/&gt;~0.069 s/lap&#34;]
+    W4 --&gt; RC4{&#34;settings-limited&#34;}
+    RC4 --&gt; A4[&#34;In-game setting change&#34;]
+    DET --&gt; W5[&#34;Brake application rate outside ideal band&lt;br/&gt;~0.059 s/lap&#34;]
+    W5 --&gt; RC5{&#34;technique-limited&#34;}
+    RC5 --&gt; A5[&#34;Practice drill&#34;]
+    DET --&gt; W6[&#34;Mid-corner minimum speed deficit vs. reference lap&lt;br/&gt;~0.058 s/lap&#34;]
+    W6 --&gt; RC6{&#34;technique-limited&#34;}
+    RC6 --&gt; A6[&#34;Practice drill&#34;]</div>
   </div>
 </div>
 </section>
@@ -992,26 +998,28 @@ footer {
 
   <!-- hardware verdict -->
   <div class="hw-verdict" style="margin-bottom:20px">
+    
     <div class="hw-icon">✅</div>
     <div>
       <div class="hw-title">Hardware verdict: not the bottleneck</div>
       <div class="hw-body">Simagic Alpha Ultimate (18 Nm DD) + Simagic P2000 (hydraulic) is class-leading hardware. Every weakness in this session is technique- or settings-limited. Counter-argument: a higher-torque wheel could deliver more detail at the limit, but telemetry shows no evidence of hardware masking driver intent.</div>
     </div>
+    
   </div>
 
   <div class="settings-grid">
     
     <div class="setting-card">
       <div class="setting-name">Force Feedback Strength</div>
-      <span class="setting-path">Black Box (F9 in-car) > Force Feedback > 'Auto' button</span>
-      <div class="setting-value">→ Use 'Auto' once per car after 1-2 hot laps; verify the bar is not flashing red</div>
-      <div class="setting-rationale">With a 18 Nm DD wheel, hand-tuning FFB strength risks clipping on high-grip cars. iRacing's Auto sets max torque without clipping, which is the correct ceiling for a DD wheel.</div>
+      <span class="setting-path">Black Box (F9 in-car) &gt; Force Feedback &gt; &#39;Auto&#39; button</span>
+      <div class="setting-value">→ Use &#39;Auto&#39; once per car after 1-2 hot laps; verify the bar is not flashing red</div>
+      <div class="setting-rationale">With a 18 Nm DD wheel, hand-tuning FFB strength risks clipping on high-grip cars. iRacing&#39;s Auto sets max torque without clipping, which is the correct ceiling for a DD wheel.</div>
       <div class="setting-source">Source: iRacing Member Forums — David Tucker FFB documentation</div>
     </div>
     
     <div class="setting-card">
       <div class="setting-name">Force Feedback Damping</div>
-      <span class="setting-path">Options > Drive > Force Feedback > Damping</span>
+      <span class="setting-path">Options &gt; Drive &gt; Force Feedback &gt; Damping</span>
       <div class="setting-value">→ 5-10% on DD wheels (start at 5; increase by 1 until jitter quiets)</div>
       <div class="setting-rationale">Damping suppresses high-frequency oscillations the DD motor amplifies. With Simagic Alpha class hardware, do NOT exceed 10% or the wheel will feel laggy.</div>
       <div class="setting-source">Source: iRacing Member Guide; Boosted Media FFB Setup Guide</div>
@@ -1019,7 +1027,7 @@ footer {
     
     <div class="setting-card">
       <div class="setting-name">Min Force</div>
-      <span class="setting-path">Options > Drive > Force Feedback > Min Force</span>
+      <span class="setting-path">Options &gt; Drive &gt; Force Feedback &gt; Min Force</span>
       <div class="setting-value">→ 0%</div>
       <div class="setting-rationale">DD wheels have no deadzone; Min Force only helps belt/gear wheels.</div>
       <div class="setting-source">Source: iRacing Member Forums</div>
@@ -1027,7 +1035,7 @@ footer {
     
     <div class="setting-card">
       <div class="setting-name">Smoothing</div>
-      <span class="setting-path">Options > Drive > Force Feedback > Smoothing</span>
+      <span class="setting-path">Options &gt; Drive &gt; Force Feedback &gt; Smoothing</span>
       <div class="setting-value">→ 0</div>
       <div class="setting-rationale">Smoothing destroys the road texture that DD hardware exists to deliver.</div>
       <div class="setting-source">Source: Boosted Media FFB Setup Guide</div>
@@ -1035,7 +1043,7 @@ footer {
     
     <div class="setting-card">
       <div class="setting-name">Brake Force Factor</div>
-      <span class="setting-path">Options > Drive > Pedals > Brake Force Factor (or Brake Calibration)</span>
+      <span class="setting-path">Options &gt; Drive &gt; Pedals &gt; Brake Force Factor (or Brake Calibration)</span>
       <div class="setting-value">→ 1.0 (linear); set max-pressure point so 100% brake = comfortable peak press</div>
       <div class="setting-rationale">Simagic P2000 reports real pressure. Anything other than linear hides what the pedal is actually doing.</div>
       <div class="setting-source">Source: iRacing Custom Brake App documentation</div>
@@ -1043,7 +1051,7 @@ footer {
     
     <div class="setting-card">
       <div class="setting-name">Brake Linearity Lookup Table (LUT)</div>
-      <span class="setting-path">Documents/iRacing/braketable.txt (custom .lut) or Options > Drive > Pedals</span>
+      <span class="setting-path">Documents/iRacing/braketable.txt (custom .lut) or Options &gt; Drive &gt; Pedals</span>
       <div class="setting-value">→ Generate a per-driver brake LUT using the iRacing Custom Brake App</div>
       <div class="setting-rationale">When brake-pressure consistency is the problem on hydraulic pedals, a LUT mapping raw pressure → game-brake response gives the driver a more linear feel and lets them hit the same …</div>
       <div class="setting-source">Source: iRacing Custom Brake App documentation</div>
@@ -1051,17 +1059,17 @@ footer {
     
     <div class="setting-card">
       <div class="setting-name">Steering Wheel Range (per car)</div>
-      <span class="setting-path">Options > Drive > Steering Wheel: 'Auto' + verify with car's actual lock</span>
+      <span class="setting-path">Options &gt; Drive &gt; Steering Wheel: &#39;Auto&#39; + verify with car&#39;s actual lock</span>
       <div class="setting-value">→ Auto — let iRacing match game lock to the car (~480° for Porsche GT3 R)</div>
-      <div class="setting-rationale">Locking the wheel to the car's actual steering range means 1:1 visual feedback. Mid-corner speed deficits often trace to mismatched wheel ratio.</div>
+      <div class="setting-rationale">Locking the wheel to the car&#39;s actual steering range means 1:1 visual feedback. Mid-corner speed deficits often trace to mismatched wheel ratio.</div>
       <div class="setting-source">Source: iRacing Member Guide</div>
     </div>
     
     <div class="setting-card">
       <div class="setting-name">Look Ahead / Head Movement</div>
-      <span class="setting-path">Options > Graphics > Driving View > Look Ahead</span>
+      <span class="setting-path">Options &gt; Graphics &gt; Driving View &gt; Look Ahead</span>
       <div class="setting-value">→ 1.5-2.0 seconds (start at 1.5)</div>
-      <div class="setting-rationale">Carrying mid-corner speed requires eyes on the exit, not the apex. Increased look-ahead forces the camera to anticipate, which trains the driver's eyes.</div>
+      <div class="setting-rationale">Carrying mid-corner speed requires eyes on the exit, not the apex. Increased look-ahead forces the camera to anticipate, which trains the driver&#39;s eyes.</div>
       <div class="setting-source">Source: Coach Dave Academy — Vision and Look-Ahead Training</div>
     </div>
     
@@ -1089,7 +1097,7 @@ footer {
         <div class="drill-desc">Force yourself to make ONE throttle application per corner exit — no lifts, no re-applications. If the car oversteers, accept the slide and use it, or pick a different line next lap. The fix is line/entry, not throttle hesitation.</div>
         <div class="drill-criterion">
           <strong style="color:var(--green);font-size:11px;text-transform:uppercase;letter-spacing:.06em">Success criterion</strong><br>
-          <1 throttle blip per lap on average.
+          &lt;1 throttle blip per lap on average.
         </div>
         <div class="drill-format">Monitor: <code style="font-size:11px;color:var(--blue)">Throttle signal during corner exit</code></div>
       </div>
@@ -1106,7 +1114,7 @@ footer {
         <div class="drill-desc">Pick one heavy-braking corner. Set a target peak brake pressure (e.g. 85%). Run 15 laps. Goal: hit ±3% of that target every single lap. Do not chase lap time.</div>
         <div class="drill-criterion">
           <strong style="color:var(--green);font-size:11px;text-transform:uppercase;letter-spacing:.06em">Success criterion</strong><br>
-          Brake peak-pressure CV at the target corner < 0.07 across 10 consecutive laps.
+          Brake peak-pressure CV at the target corner &lt; 0.07 across 10 consecutive laps.
         </div>
         <div class="drill-format">Monitor: <code style="font-size:11px;color:var(--blue)">Brake peak pressure per corner</code></div>
       </div>
@@ -1123,7 +1131,7 @@ footer {
         <div class="drill-desc">From apex, target a constant rate of throttle increase (e.g. 0 → 100% over 1.5 seconds). Use a metronome app set to ~80 BPM as a mental pacer. The goal is no spikes, no flats.</div>
         <div class="drill-criterion">
           <strong style="color:var(--green);font-size:11px;text-transform:uppercase;letter-spacing:.06em">Success criterion</strong><br>
-          Throttle jerk score < 0.015.
+          Throttle jerk score &lt; 0.015.
         </div>
         <div class="drill-format">Monitor: <code style="font-size:11px;color:var(--blue)">Throttle 2nd-derivative (jerk proxy)</code></div>
       </div>
@@ -1199,7 +1207,6 @@ const CHART_BG = '#12141a';
   const laps = DATA.laps;
   const labels = laps.map(l => 'L' + l.lap_number);
   const times = laps.map(l => l.lap_time_s);
-  const ref = DATA.meta.ref_lap_number;
   const colors = laps.map(l => l.is_reference ? '#ffd166' : '#4895ef88');
   const borders = laps.map(l => l.is_reference ? '#ffd166' : '#4895ef');
 
@@ -1226,7 +1233,7 @@ const CHART_BG = '#12141a';
               const t = ctx.raw;
               const m = Math.floor(t / 60);
               const s = (t - m * 60).toFixed(3);
-              return ' ' + m + ':' + s.padStart(6, '0') + (ctx.dataIndex === (ref - 1) ? ' ★ Best' : '');
+              return ' ' + m + ':' + s.padStart(6, '0') + (laps[ctx.dataIndex].is_reference ? ' ★ Best' : '');
             }
           }
         }
@@ -1611,6 +1618,15 @@ if (window.innerWidth < 700) {
 
   let state = loadSaved();
 
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   // ── ERGONOMICS ────────────────────────────────────────────────────────────
   const ergoEl = document.getElementById('ergoNotes');
   ergoEl.value = state.ergoNotes || '';
@@ -1698,7 +1714,7 @@ if (window.innerWidth < 700) {
       <div style="margin-top:12px">
         <div style="font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--text-3);margin-bottom:4px">Notes</div>
         <textarea class="cfg-note" id="note_${def.key}"
-          placeholder="${def.help}">${curNote}</textarea>
+          placeholder="${def.help}">${escapeHtml(curNote)}</textarea>
       </div>
     `;
 

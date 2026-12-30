@@ -191,7 +191,7 @@ canvas { max-height: 340px; }
 .cost-num { font-family: var(--mono); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .math-code { font-family: var(--mono); font-size: 11px; color: var(--text-3); }
 /* ── SETTINGS GRID ── */
-.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
 .setting-card {
   background: var(--bg-card); border: 1px solid var(--border);
   border-radius: 12px; padding: 18px;
@@ -210,7 +210,7 @@ canvas { max-height: 340px; }
 .setting-rationale { font-size: 12px; color: var(--text-2); margin-bottom: 6px; }
 .setting-source { font-size: 11px; color: var(--text-3); }
 /* ── DRILLS ── */
-.drills-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.drills-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
 .drill-card {
   background: var(--bg-card); border: 1px solid var(--border);
   border-radius: 12px; overflow: hidden;
@@ -299,7 +299,7 @@ footer {
   border: 1px solid var(--yellow); color: var(--yellow);
   background: rgba(255,209,102,.08);
 }
-.cfg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+.cfg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; }
 .cfg-card {
   background: var(--bg-card); border: 1px solid var(--border);
   border-radius: 12px; padding: 18px; position: relative;
@@ -408,6 +408,9 @@ footer {
   nav { padding: 0 16px; }
   .container { padding: 0 16px; }
   .nav-links a { padding: 6px 10px; font-size: 12px; }
+  .nav-links { overflow-x: auto; min-width: 0; }
+  .nav-links a { flex: none; }
+  .chart-wrap { min-width: 0; overflow-x: auto; }
 }
 </style>
 </head>
@@ -417,6 +420,7 @@ footer {
 {% set meta = d.meta %}
 {% set ref_lap = d.laps | selectattr('is_reference') | list | first %}
 {% set ref_time = meta.ref_lap_time_s %}
+{% set hw_ok = d.hardware_verdict != 'upgrade_recommended' %}
 
 <!-- NAV -->
 <nav>
@@ -434,6 +438,10 @@ footer {
     <a href="#myconfig" style="color:var(--yellow);font-weight:700">⚙ My Config</a>
   </div>
 </nav>
+
+{% if meta.is_sample %}
+<div role="note" style="padding:10px 16px;text-align:center;background:var(--yellow);color:#000;font-size:14px;font-weight:600">Sample data: this is a made-up session, not your driving. Run the analyzer on an .ibt file to see your own.</div>
+{% endif %}
 
 <!-- HERO -->
 <div class="hero">
@@ -485,7 +493,7 @@ footer {
     </div>
     <div class="stat">
       <div class="stat-label">Top Weakness</div>
-      <div class="stat-val" style="color:var(--red)">{{ "%.3f" | format(d.weaknesses[0].lap_time_cost_s) }}s</div>
+      <div class="stat-val" style="color:var(--red)">{% if d.weaknesses %}{{ "%.3f" | format(d.weaknesses[0].lap_time_cost_s) }}s{% else %}None{% endif %}</div>
       <div class="stat-sub">per lap (heuristic)</div>
     </div>
     <div class="stat">
@@ -497,7 +505,7 @@ footer {
     </div>
     <div class="stat">
       <div class="stat-label">Hardware</div>
-      <div class="stat-val" style="color:var(--green); font-size:14px; padding-top:4px">Not a bottleneck</div>
+      <div class="stat-val" style="color:var({{ '--green' if hw_ok else '--orange' }}); font-size:14px; padding-top:4px">{{ 'Not a bottleneck' if hw_ok else 'Upgrade suggested' }}</div>
     </div>
   </div>
 
@@ -679,11 +687,19 @@ footer {
 
   <!-- hardware verdict -->
   <div class="hw-verdict" style="margin-bottom:20px">
+    {% if hw_ok %}
     <div class="hw-icon">✅</div>
     <div>
       <div class="hw-title">Hardware verdict: not the bottleneck</div>
       <div class="hw-body">{{ meta.wheel }} ({{ meta.wheel_torque_nm | int }} Nm DD) + {{ meta.pedals }} ({{ meta.pedals_type }}) is class-leading hardware. Every weakness in this session is technique- or settings-limited. Counter-argument: a higher-torque wheel could deliver more detail at the limit, but telemetry shows no evidence of hardware masking driver intent.</div>
     </div>
+    {% else %}
+    <div class="hw-icon">⚠️</div>
+    <div>
+      <div class="hw-title">Hardware verdict: an upgrade may help</div>
+      <div class="hw-body">At least one weakness in this session is classed as hardware-limited. The Markdown report names the suggested product and the argument against buying it.</div>
+    </div>
+    {% endif %}
   </div>
 
   <div class="settings-grid">
@@ -796,7 +812,6 @@ const CHART_BG = '#12141a';
   const laps = DATA.laps;
   const labels = laps.map(l => 'L' + l.lap_number);
   const times = laps.map(l => l.lap_time_s);
-  const ref = DATA.meta.ref_lap_number;
   const colors = laps.map(l => l.is_reference ? '#ffd166' : '#4895ef88');
   const borders = laps.map(l => l.is_reference ? '#ffd166' : '#4895ef');
 
@@ -823,7 +838,7 @@ const CHART_BG = '#12141a';
               const t = ctx.raw;
               const m = Math.floor(t / 60);
               const s = (t - m * 60).toFixed(3);
-              return ' ' + m + ':' + s.padStart(6, '0') + (ctx.dataIndex === (ref - 1) ? ' ★ Best' : '');
+              return ' ' + m + ':' + s.padStart(6, '0') + (laps[ctx.dataIndex].is_reference ? ' ★ Best' : '');
             }
           }
         }
@@ -1208,6 +1223,15 @@ if (window.innerWidth < 700) {
 
   let state = loadSaved();
 
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   // ── ERGONOMICS ────────────────────────────────────────────────────────────
   const ergoEl = document.getElementById('ergoNotes');
   ergoEl.value = state.ergoNotes || '';
@@ -1295,7 +1319,7 @@ if (window.innerWidth < 700) {
       <div style="margin-top:12px">
         <div style="font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--text-3);margin-bottom:4px">Notes</div>
         <textarea class="cfg-note" id="note_${def.key}"
-          placeholder="${def.help}">${curNote}</textarea>
+          placeholder="${def.help}">${escapeHtml(curNote)}</textarea>
       </div>
     `;
 

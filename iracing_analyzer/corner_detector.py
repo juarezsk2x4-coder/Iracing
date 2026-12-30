@@ -95,15 +95,16 @@ def detect_corners(
             if abs(float(lat_val)) < lat_accel_threshold:
                 continue
 
-        # deduplicate overlapping corners (keep deepest)
-        overlap = False
-        for (s, e) in used_ranges:
-            if not (exit_s < s or entry > e):
-                overlap = True
-                break
-        if overlap:
+        # deduplicate overlapping corners (keep deepest); one candidate can
+        # overlap several already-accepted corners, so compare against all
+        overlapping = [
+            k for k, (s, e) in enumerate(used_ranges) if not (exit_s < s or entry > e)
+        ]
+        if any(smoothed[apex] >= corners[k].min_speed_mps for k in overlapping):
             continue
-        used_ranges.append((entry, exit_s))
+        for k in reversed(overlapping):
+            del used_ranges[k]
+            del corners[k]
 
         def _ld(idx: int) -> float | None:
             if lap_dist and idx < len(lap_dist) and lap_dist[idx] is not None:
@@ -111,20 +112,20 @@ def detect_corners(
             return None
 
         ctype = _classify_corner_type(smoothed, entry, apex, exit_s)
-        corners.append(
-            Corner(
-                corner_id=0,
-                entry_sample=entry,
-                apex_sample=apex,
-                exit_sample=exit_s,
-                lap_dist_entry=_ld(entry),
-                lap_dist_apex=_ld(apex),
-                lap_dist_exit=_ld(exit_s),
-                min_speed_mps=float(smoothed[apex]),
-                entry_speed_mps=float(smoothed[entry]),
-                corner_type=ctype,
-            )
+        new_corner = Corner(
+            corner_id=0,
+            entry_sample=entry,
+            apex_sample=apex,
+            exit_sample=exit_s,
+            lap_dist_entry=_ld(entry),
+            lap_dist_apex=_ld(apex),
+            lap_dist_exit=_ld(exit_s),
+            min_speed_mps=float(smoothed[apex]),
+            entry_speed_mps=float(smoothed[entry]),
+            corner_type=ctype,
         )
+        used_ranges.append((entry, exit_s))
+        corners.append(new_corner)
 
     corners.sort(key=lambda c: c.entry_sample)
     for idx, c in enumerate(corners):
